@@ -13,7 +13,7 @@
 
 Ce document **remplace et complète** `PTUD.md`. Il ne contient volontairement **aucun code SQL et aucune migration** : il décrit *ce que le système doit faire*, *pour qui*, *dans quelles limites*, et *comment on prouve que c'est fait*.
 
-La base de données, le MCD formel et le DDL PostgreSQL viendront dans la version 1.1 (`MCD.md` + `schema.sql`), une fois ce document validé. L'annexe A (§10) en donne déjà la matière première : entités, attributs et cardinalités.
+La base de données, le MCD formel et le DDL PostgreSQL viendront dans la version 1.1 (`MCD.md` + `schema.sql`), une fois ce document validé. L'annexe A (§19) en donne déjà la matière première : entités, attributs et cardinalités.
 
 **Règle de gouvernance :** toute fonctionnalité développée doit être rattachée à un identifiant de ce document (`F-CAT-03`, `NF-SEC-02`…). Si une fonctionnalité n'a pas d'identifiant, elle n'entre pas dans la version en cours.
 
@@ -44,7 +44,7 @@ Une application web **unique**, utilisable au comptoir sur PC, sur tablette en r
 5. **Décisionnel** (KPI, graphiques, exports).
 6. **Administration** (rôles, paramétrage, audit, sauvegardes).
 
-Plus un **portail lecteur** et un socle de **fonctionnalités différenciantes** (§5.10) qui répondent à la question « en quoi ce site est meilleur qu'un tableur ou qu'un logiciel de 2005 ? ».
+Plus un **portail lecteur** et un socle de **fonctionnalités différenciantes** (§17) qui répondent à la question « en quoi ce site est meilleur qu'un tableur ou qu'un logiciel de 2005 ? ».
 
 ### 1.3 Les trois décisions structurantes à trancher maintenant
 
@@ -66,18 +66,18 @@ Plus un **portail lecteur** et un socle de **fonctionnalités différenciantes**
 
 | # | Lacune identifiée dans `PTUD.md` | Conséquence si non traitée | Correction apportée |
 | :--- | :--- | :--- | :--- |
-| 1 | Aucune règle métier chiffrée (durée de prêt, quota, nombre de prolongations) | Chaque développeur invente sa règle | §6 : 18 règles `RM-xx` paramétrables et valeurs par défaut |
-| 2 | Les **réservations** ne sont mentionnées que dans les notifications | Fonction attendue par tout lecteur, absente du modèle | §5.4 : module `F-RES` complet avec file d'attente |
+| 1 | Aucune règle métier chiffrée (durée de prêt, quota, nombre de prolongations) | Chaque développeur invente sa règle | §14 : 19 règles `RM-xx` paramétrables et valeurs par défaut |
+| 2 | Les **réservations** ne sont mentionnées que dans les notifications | Fonction attendue par tout lecteur, absente du modèle | §11 : module `F-RES` complet avec file d'attente |
 | 3 | Aucune gestion des **sanctions / suspension** de compte en cas de retard | Le bibliothécaire bloque les prêts « à la main » | `RM-06` + `F-ADH-05` : suspension automatique calculée |
-| 4 | Le cycle de vie de l'**exemplaire** n'est pas défini | Impossible de distinguer perdu / en réparation / en rayon | `RM-02` : machine à états à 7 statuts |
-| 5 | Les besoins non fonctionnels ne sont **pas mesurables** (« réactivité rapide ») | Impossible de valider ou de refuser une livraison | §7 : chaque `NF-xx` a une cible chiffrée et un moyen de mesure |
+| 4 | Le cycle de vie de l'**exemplaire** n'est pas défini | Impossible de distinguer perdu / en réparation / en rayon | §15 : machine à états à 7 statuts |
+| 5 | Les besoins non fonctionnels ne sont **pas mesurables** (« réactivité rapide ») | Impossible de valider ou de refuser une livraison | §16 : chaque `NF-xx` a une cible chiffrée et un moyen de mesure |
 | 6 | Aucune mention de **sauvegarde, restauration, audit** | Perte de données = projet perdu | `NF-DIS-01/02/03`, `F-ADM-04` (journal immuable) |
 | 7 | Aucune mention du **RGPD** alors que des données personnelles sont traitées | Non-conformité, point éliminatoire en soutenance | `NF-RGPD-01/02/03` : minimisation, durée de conservation, anonymisation |
-| 8 | Aucune stratégie de **tests** ni de qualité de code | Régressions en chaîne, dette technique | §12 : pyramide de tests + seuils de couverture |
+| 8 | Aucune stratégie de **tests** ni de qualité de code | Régressions en chaîne, dette technique | §21 : pyramide de tests + seuils de couverture |
 | 9 | Aucun **import de l'existant** (fonds déjà sur Excel) | Le bibliothécaire doit ressaisir 8 000 notices | `F-INT-01` import CSV + `F-INT-02` fiche ISBN automatique |
 | 10 | Aucun **accessibilité** ni exigence d'ergonomie mesurable | Interface inutilisable pour une partie des usagers | `NF-ERG-03` : RGAA 4.1 niveau AA |
-| 11 | Aucun **parcours utilisateur** décrit | L'UI est inventée au fil de l'eau | §8 : 4 parcours de référence bout en bout |
-| 12 | Aucun **livrable, planning, risque** | Pilotage impossible | §14, §15, §16 |
+| 11 | Aucun **parcours utilisateur** décrit | L'UI est inventée au fil de l'eau | §18 : 4 parcours de référence bout en bout |
+| 12 | Aucun **livrable, planning, risque** | Pilotage impossible | §23, §24, §25 |
 | 13 | Le mode d'accès **hors ligne** au comptoir n'est pas envisagé | Une coupure réseau bloque tout le service | `F-INN-07` : mode dégradé PWA |
 
 ---
@@ -207,7 +207,82 @@ C'est le module le plus critique : **c'est là que le bibliothécaire passe sa j
 
 ---
 
-## 7. Besoins fonctionnels — Réservations *(absent du PTUD, indispensable)*
+## 7. Besoins fonctionnels — Notifications (`F-NOT`)
+
+| ID | Fonction | Description | Priorité |
+| :--- | :--- | :--- | :-: |
+| `F-NOT-01` | Alerte avant échéance | Rappel **J-3 et J-1** (`RM-14`) avec la date exacte et le bouton « prolonger » | MUST |
+| `F-NOT-02` | Relance après retard | **J+1, J+7, J+15** (`RM-15`), ton croissant, montant de la suspension affiché | MUST |
+| `F-NOT-03` | Ouvrage réservé disponible | Notification immédiate + rappel 12 h avant expiration des 48 h | MUST |
+| `F-NOT-04` | Expiration d'adhésion | J-30 puis J-7, avec la procédure de renouvellement | MUST |
+| `F-NOT-05` | Centre de notifications in-app | Cloche avec compteur, marquage lu/non lu, historique 90 jours | SHOULD |
+| `F-NOT-06` | Préférences par canal et par type | E-mail, in-app ; désinscription possible des rappels non essentiels | MUST |
+| `F-NOT-07` | Traçabilité des envois | Chaque envoi est journalisé (destinataire, type, statut, horodatage) | MUST |
+| `F-NOT-08` | Anti-spam (digest) | Regroupement en un seul message hebdomadaire (`F-INN-11`) | SHOULD |
+| `F-NOT-09` | Modèles personnalisables | L'administrateur édite les textes sans toucher au code | COULD |
+
+**Distinction à ne pas rater :** une notification d'échéance est **transactionnelle** (liée à l'exécution du contrat de prêt) ; une recommandation de lecture est **marketing** et exige un consentement (`NF-RGPD-04`). Les deux ne se traitent pas dans le même circuit.
+
+**Règle `RM-19` :** un même type de notification n'est pas renvoyé deux fois pour le même prêt et le même jour (idempotence de l'envoi). Sans cela, un job relancé inonde 200 adhérents.
+
+---
+
+## 8. Besoins fonctionnels — Administration, paramétrage et audit (`F-ADM`)
+
+| ID | Fonction | Description | Priorité |
+| :--- | :--- | :--- | :-: |
+| `F-ADM-01` | Gérer les comptes du personnel | Création, désactivation, réinitialisation de mot de passe, MFA | MUST |
+| `F-ADM-02` | Gérer les rôles et permissions | Attribution d'un rôle, contrôle serveur systématique (`NF-SEC-02`) | MUST |
+| `F-ADM-03` | Paramétrer les règles métier | Édition des `RM-01` à `RM-19`, avec **aperçu de l'impact** avant validation | MUST |
+| `F-ADM-04` | Journal d'audit | Consultation filtrable (acteur, entité, date, action), **non modifiable, non supprimable** | MUST |
+| `F-ADM-05` | Sauvegarde et export | Export complet des données de l'établissement (CSV/SQL) à la demande | SHOULD |
+| `F-ADM-06` | Page de santé | Version, état de la base, du job d'alertes, de la dernière sauvegarde | SHOULD |
+| `F-ADM-07` | Calendrier d'ouverture | Jours fériés et fermetures, utilisés par `RM-13` pour recalculer les échéances | SHOULD |
+| `F-ADM-08` | Jeu de démonstration | Réinitialisation avec données réalistes, **environnements de développement uniquement** | MUST (dev) |
+
+**Exigence forte sur `F-ADM-03` :** modifier un paramètre **ne réécrit jamais les prêts en cours**. L'aperçu affiche « S'applique aux nouveaux prêts. 47 prêts en cours conservent leur échéance. » C'est cette nuance qui distingue un paramétrage propre d'un bricolage.
+
+---
+
+## 9. Besoins fonctionnels — Portail lecteur (`F-LEC`)
+
+| ID | Fonction | Description | Priorité |
+| :--- | :--- | :--- | :-: |
+| `F-LEC-01` | Mon dossier | Identité, type d'adhérent, quota utilisé, suspension éventuelle, date de validité | MUST |
+| `F-LEC-02` | Mes emprunts | Liste avec échéances en gros, code couleur (vert / orange J-3 / rouge retard), bouton prolonger | MUST |
+| `F-LEC-03` | Mes réservations | Position dans la file et date de retrait limite | MUST |
+| `F-LEC-04` | Mon historique | Prêts passés, paginés, exportables | MUST |
+| `F-LEC-05` | Mes préférences | Canaux et fréquences de notification (`F-NOT-06`) | MUST |
+| `F-LEC-06` | Catalogue ouvert | Consultation et recherche **sans compte** | MUST |
+| `F-LEC-07` | Mot de passe oublié | Réinitialisation par lien à durée limitée (30 min, usage unique) | MUST |
+| `F-LEC-08` | Mon carnet | Timeline et suggestions personnalisées (`F-INN-10`) | SHOULD |
+
+**Frontière de droits :** le lecteur ne modifie pas lui-même son type d'adhérent, son quota ni son numéro de carte. Il peut uniquement mettre à jour ses coordonnées, et la demande de changement de statut passe par le bibliothécaire. Toute autre conception ouvre la porte à une fraude au quota.
+
+---
+
+## 10. Besoins fonctionnels — Import et interopérabilité (`F-INT`)
+
+C'est le module qui décide si le bibliothécaire adopte l'outil ou le rejette : personne ne ressaisit 8 000 notices.
+
+| ID | Fonction | Description | Priorité |
+| :--- | :--- | :--- | :-: |
+| `F-INT-01` | Importer le fonds existant | Fichier CSV/Excel (titre, auteur, ISBN, exemplaires), avec **mode simulation** avant écriture | SHOULD |
+| `F-INT-02` | Fiche ISBN automatique | Saisie de l'ISBN → titre, auteur, éditeur, année, couverture récupérés automatiquement | SHOULD |
+| `F-INT-03` | Exporter | CSV des notices, des prêts, des retards (utf-8, séparateur configurable pour Excel FR) | SHOULD |
+| `F-INT-04` | Importer des adhérents | Fichier de la scolarité (`F-ADH-09`) | SHOULD |
+| `F-INT-05` | API de lecture | Consultation du catalogue par un portail externe (site de l'université) | COULD |
+| `F-INT-06` | Formats bibliothéconomiques (MARC / OAI-PMH) | Échange avec le SUDOC ou un autre SIGB | WON'T (v1) |
+
+**Exigences de qualité d'import :**
+1. **Idempotence** : réimporter le même fichier ne crée pas de doublons (clé = ISBN ou code-barres).
+2. **Rapport obligatoire** : lignes créées, mises à jour, ignorées, rejetées, avec le motif et le numéro de ligne.
+3. **Transactionalité** : un import échoué ne laisse jamais la base à moitié remplie.
+4. **Encodage** : détection UTF-8 / ISO-8859-1 et gestion des accents, cause n°1 d'échec des imports réels.
+
+---
+
+## 11. Besoins fonctionnels — Réservations *(absent du PTUD, indispensable)*
 
 | ID | Fonction | Description | Priorité |
 | :--- | :--- | :--- | :-: |
@@ -222,11 +297,11 @@ C'est le module le plus critique : **c'est là que le bibliothécaire passe sa j
 
 ---
 
-## 8. Besoins fonctionnels — Statistiques et tableau de bord
+## 12. Besoins fonctionnels — Statistiques et tableau de bord
 
 | ID | Fonction | Description | Priorité |
 | :--- | :--- | :--- | :-: |
-| `F-STA-01` | KPI de synthèse | Voir §9 pour les formules exactes | MUST |
+| `F-STA-01` | KPI de synthèse | Voir §13 pour les formules exactes | MUST |
 | `F-STA-02` | Top des titres | Classement des notices les plus empruntés, filtre période | MUST |
 | `F-STA-03` | Segmentation par type de lecteur | Croisement `type_adhérent × genre` | MUST |
 | `F-STA-04` | Séries temporelles | Emprunts par jour / semaine / mois, avec comparatif N-1 | MUST |
@@ -237,7 +312,7 @@ C'est le module le plus critique : **c'est là que le bibliothécaire passe sa j
 | `F-STA-09` | Rapport automatique mensuel | Synthèse envoyée à l'administrateur le 1er du mois | COULD |
 | `F-STA-10` | Comparaison de périodes | « Ce mois-ci vs le même mois l'an dernier » | COULD |
 
-### 8.1 Décision de conception sur les statistiques
+### 12.1 Décision de conception sur les statistiques
 
 Les indicateurs ne sont **pas** recalculés à chaque affichage sur la totalité de la table `pret`. Deux mécanismes complémentaires :
 
@@ -248,7 +323,7 @@ Les indicateurs ne sont **pas** recalculés à chaque affichage sur la totalité
 
 ---
 
-## 9. KPI — définitions et formules
+## 13. KPI — définitions et formules
 
 | KPI | Formule | Piège à éviter |
 | :--- | :--- | :--- |
@@ -265,7 +340,7 @@ Les indicateurs ne sont **pas** recalculés à chaque affichage sur la totalité
 
 ---
 
-## 10. Règles métier paramétrables (`RM-xx`)
+## 14. Règles métier paramétrables (`RM-xx`)
 
 Toutes ces valeurs vivent dans la table `parametre` et sont modifiables par l'administrateur **sans redéploiement**.
 
@@ -289,10 +364,11 @@ Toutes ces valeurs vivent dans la table `parametre` et sont modifiables par l'ad
 | `RM-16` | Validité d'une adhésion étudiante | **1 année universitaire** |
 | `RM-17` | Conservation des données de prêt | **3 ans** puis anonymisation |
 | `RM-18` | Exemplaire « en réparation » | Jamais proposé au prêt, jamais réservable |
+| `RM-19` | Idempotence des notifications | Un type d'alerte envoyé au plus une fois par prêt et par jour |
 
 ---
 
-## 11. Machine à états — l'exemplaire
+## 15. Machine à états — l'exemplaire
 
 ```
                  ┌──────────────┐
@@ -320,9 +396,9 @@ Toutes ces valeurs vivent dans la table `parametre` et sont modifiables par l'ad
 
 ---
 
-## 12. Besoins non fonctionnels
+## 16. Besoins non fonctionnels
 
-### 12.1 Sécurité (`NF-SEC`)
+### 16.1 Sécurité (`NF-SEC`)
 
 | ID | Exigence | Cible mesurable |
 | :--- | :--- | :--- |
@@ -336,7 +412,7 @@ Toutes ces valeurs vivent dans la table `parametre` et sont modifiables par l'ad
 | `NF-SEC-08` | Rate limiting | 10 req/min sur `/auth/*`, 100 req/min par utilisateur ailleurs |
 | `NF-SEC-09` | Données personnelles dans les logs | Interdit : e-mail et nom sont masqués en production |
 
-### 12.2 Ergonomie et utilisabilité (`NF-ERG`)
+### 16.2 Ergonomie et utilisabilité (`NF-ERG`)
 
 | ID | Exigence | Cible mesurable |
 | :--- | :--- | :--- |
@@ -350,7 +426,7 @@ Toutes ces valeurs vivent dans la table `parametre` et sont modifiables par l'ad
 | `NF-ERG-08` | Thème | Mode clair / sombre, préférence mémorisée |
 | `NF-ERG-09` | Confirmation destructrice | Toute action irréversible demande une confirmation explicite |
 
-### 12.3 Performance (`NF-PERF`)
+### 16.3 Performance (`NF-PERF`)
 
 | ID | Exigence | Cible mesurable |
 | :--- | :--- | :--- |
@@ -362,7 +438,7 @@ Toutes ces valeurs vivent dans la table `parametre` et sont modifiables par l'ad
 | `NF-PERF-06` | Requêtes N+1 | Interdites ; détectées en revue de code et en test |
 | `NF-PERF-07` | Charge | Test k6 : 50 utilisateurs simultanés, 0 erreur, P95 < 1 s |
 
-### 12.4 Disponibilité, sauvegarde, traçabilité (`NF-DIS`)
+### 16.4 Disponibilité, sauvegarde, traçabilité (`NF-DIS`)
 
 | ID | Exigence | Cible mesurable |
 | :--- | :--- | :--- |
@@ -372,7 +448,7 @@ Toutes ces valeurs vivent dans la table `parametre` et sont modifiables par l'ad
 | `NF-DIS-04` | Observabilité | Logs structurés + endpoint de santé `/health` |
 | `NF-DIS-05` | Migrations | Versionnées, réversibles, testées en CI |
 
-### 12.5 RGPD et éthique (`NF-RGPD`)
+### 16.5 RGPD et éthique (`NF-RGPD`)
 
 | ID | Exigence |
 | :--- | :--- |
@@ -382,7 +458,7 @@ Toutes ces valeurs vivent dans la table `parametre` et sont modifiables par l'ad
 | `NF-RGPD-04` | **Consentement** : opt-in explicite pour les notifications e-mail non transactionnelles |
 | `NF-RGPD-05` | **Registre des traitements** : section dédiée dans la documentation technique |
 
-### 12.6 Maintenabilité et documentation (`NF-MNT`)
+### 16.6 Maintenabilité et documentation (`NF-MNT`)
 
 | ID | Exigence | Cible mesurable |
 | :--- | :--- | :--- |
@@ -396,7 +472,7 @@ Toutes ces valeurs vivent dans la table `parametre` et sont modifiables par l'ad
 
 ---
 
-## 13. Fonctionnalités différenciantes (`F-INN`) — ce qui rend ce site unique
+## 17. Fonctionnalités différenciantes (`F-INN`) — ce qui rend ce site unique
 
 Chaque proposition est **réalisable dans le cadre du BUT**, avec un impact observable et une justification d'usage. Elles sont classées par rapport impact / effort.
 
@@ -419,9 +495,9 @@ Chaque proposition est **réalisable dans le cadre du BUT**, avec un impact obse
 
 ---
 
-## 14. Parcours utilisateurs de référence
+## 18. Parcours utilisateurs de référence
 
-### 14.1 Parcours bibliothécaire — un prêt au comptoir (cible : 15 s)
+### 18.1 Parcours bibliothécaire — un prêt au comptoir (cible : 15 s)
 
 1. L'étudiant présente sa carte → scan (ou saisie des 3 premières lettres du nom).
 2. L'écran affiche **immédiatement** : photo du dossier, quota restant (2/3), retards, suspensions.
@@ -431,14 +507,14 @@ Chaque proposition est **réalisable dans le cadre du BUT**, avec un impact obse
 
 **Critère :** le bibliothécaire n'a jamais besoin d'ouvrir un autre écran.
 
-### 14.2 Parcours bibliothécaire — les retards du lundi matin
+### 18.2 Parcours bibliothécaire — les retards du lundi matin
 
 1. Tableau de bord → carte « 12 prêts en retard ».
 2. Clic → liste triée par ancienneté, avec e-mail et téléphone.
 3. Sélection multiple → « Envoyer une relance » → e-mail groupé, journalisé.
 4. Les compteurs se mettent à jour sans recharger.
 
-### 14.3 Parcours lecteur — trouver et réserver
+### 18.3 Parcours lecteur — trouver et réserver
 
 1. Catalogue public, sans connexion.
 2. Recherche « hugo miserables » → 1 résultat, 3 exemplaires, 2 disponibles.
@@ -446,7 +522,7 @@ Chaque proposition est **réalisable dans le cadre du BUT**, avec un impact obse
 4. « Réserver » → connexion → confirmation « à retirer sous 48 h à partir du 15/12 ».
 5. E-mail de confirmation + rappel 12 h avant expiration.
 
-### 14.4 Parcours administrateur — changer une règle de prêt
+### 18.4 Parcours administrateur — changer une règle de prêt
 
 1. Admin → Paramètres → « Durée de prêt étudiant : 14 → 21 ».
 2. Confirmation : « S'applique aux nouveaux prêts. Les 47 prêts en cours conservent leur échéance. » *(règle `RM-xx`)*
@@ -454,11 +530,11 @@ Chaque proposition est **réalisable dans le cadre du BUT**, avec un impact obse
 
 ---
 
-## 15. Annexe A — Ébauche du modèle conceptuel (sans SQL)
+## 19. Annexe A — Ébauche du modèle conceptuel (sans SQL)
 
 > **Statut :** matière première pour le MCD formel de la v1.1. Aucun DDL n'est produit ici, conformément à la demande.
 
-### 15.1 Entités et attributs principaux
+### 19.1 Entités et attributs principaux
 
 | Entité | Rôle | Attributs clés |
 | :--- | :--- | :--- |
@@ -478,7 +554,7 @@ Chaque proposition est **réalisable dans le cadre du BUT**, avec un impact obse
 | `stat_jour` | Agrégats décisionnels | date, nb_prets, nb_retours, nb_retards, nb_adherents_actifs |
 | `suggestion_acquisition` | File d'achat (`F-INN-03`) | notice_id, motif, nb_reservations, statut |
 
-### 15.2 Relations et cardinalités
+### 19.2 Relations et cardinalités
 
 | Relation | Cardinalité | Contrainte notable |
 | :--- | :--- | :--- |
@@ -492,7 +568,7 @@ Chaque proposition est **réalisable dans le cadre du BUT**, avec un impact obse
 | `pret` — `notification` | 1..N | Alerte J-3, J-1, relances |
 | `utilisateur` — `adherent` | 1..1 (ou 0..1) | Le personnel n'est pas nécessairement adhérent |
 
-### 15.3 Contraintes d'intégrité à porter en base (pas seulement en code)
+### 19.3 Contraintes d'intégrité à porter en base (pas seulement en code)
 
 1. ISBN unique lorsqu'il est renseigné (index partiel).
 2. Code-barres d'exemplaire unique.
@@ -505,9 +581,9 @@ Chaque proposition est **réalisable dans le cadre du BUT**, avec un impact obse
 
 ---
 
-## 16. Architecture technique cible
+## 20. Architecture technique cible
 
-### 16.1 Vue d'ensemble
+### 20.1 Vue d'ensemble
 
 ```
 ┌────────────────────┐   HTTPS/JSON   ┌────────────────────┐   SQL    ┌──────────────┐
@@ -524,7 +600,7 @@ Chaque proposition est **réalisable dans le cadre du BUT**, avec un impact obse
 
 *Cohérent avec le `PTUD.md` (PostgreSQL, Node.js, React, Chart.js) : aucune techno supplémentaire n'est imposée, ce qui limite le risque projet.*
 
-### 16.2 Organisation du dépôt (monorepo)
+### 20.2 Organisation du dépôt (monorepo)
 
 ```
 bibliotheque/
@@ -544,7 +620,7 @@ bibliotheque/
    └─ copilot-instructions.md
 ```
 
-### 16.3 Couches de l'API
+### 20.3 Couches de l'API
 
 `route` (HTTP) → `controller` (validation, RBAC) → `service` (**règles métier**, testable sans base) → `repository` (SQL) → PostgreSQL.
 
@@ -552,13 +628,13 @@ bibliotheque/
 
 ---
 
-## 17. Stratégie de tests
+## 21. Stratégie de tests
 
 | Niveau | Cible | Outil | Ce qu'on y teste |
 | :--- | :--- | :--- | :--- |
 | **Unitaire** | Règles métier (`service`) | Vitest | Éligibilité, calcul d'échéance, sanctions, FIFO des réservations |
 | **Intégration** | Routes API + base réelle | Supertest + base de test | RBAC par rôle, contraintes d'unicité, transactions |
-| **Bout en bout** | 4 parcours du §14 | Playwright | Le prêt complet, la réservation, le retour, le changement de règle |
+| **Bout en bout** | 4 parcours du §18 | Playwright | Le prêt complet, la réservation, le retour, le changement de règle |
 | **Charge** | `NF-PERF-07` | k6 | 50 utilisateurs simultanés |
 
 **Tests obligatoires avant toute mise en production (checklist) :**
@@ -573,9 +649,9 @@ bibliotheque/
 
 ---
 
-## 18. Kit GitHub Copilot — rendre l'IA réellement utile
+## 22. Kit GitHub Copilot — rendre l'IA réellement utile
 
-### 18.1 `/.github/copilot-instructions.md` (à créer, contenu recommandé)
+### 22.1 `/.github/copilot-instructions.md` (à créer, contenu recommandé)
 
 ```markdown
 # Contexte du projet
@@ -594,7 +670,7 @@ Architecture : monorepo apps/api + apps/web + packages/shared.
 - Toute liste est paginée. Toute action destructrice demande confirmation.
 
 # Règles métier
-Elles sont dans docs/cahier-des-charges §10 (RM-01 à RM-18) et dans la table `parametre`.
+Elles sont dans docs/cahier-des-charges §14 (RM-01 à RM-19) et dans la table `parametre`.
 Ne jamais coder une durée de prêt ou un quota en dur : lire le paramètre.
 
 # Style de réponse attendu
@@ -608,7 +684,7 @@ Ne jamais coder une durée de prêt ou un quota en dur : lire le paramètre.
 - Ne pas désactiver une règle de lint ou de test pour faire passer la CI.
 ```
 
-### 18.2 Prompts réutilisables (à ranger dans `docs/prompts/`)
+### 22.2 Prompts réutilisables (à ranger dans `docs/prompts/`)
 
 | Objectif | Prompt type |
 | :--- | :--- |
@@ -617,7 +693,7 @@ Ne jamais coder une durée de prêt ou un quota en dur : lire le paramètre.
 | Écran | « Crée l'écran React de prêt au comptoir : champ de scan autofocus, raccourci Entrée, affichage du dossier et du quota, message d'erreur rouge précis, accessible au clavier (RGAA AA). » |
 | Revue | « Relis ce fichier et liste uniquement : les règles métier codées en dur, les risques d'injection N+1, et les manques de contrôle d'accès. » |
 
-### 18.3 Definition of Done (à cocher pour chaque ticket)
+### 22.3 Definition of Done (à cocher pour chaque ticket)
 
 - [ ] Identifiant du cahier des charges respecté (ex. `F-CIR-02`)
 - [ ] Critère d'acceptation démontré, pas seulement affirmé
@@ -632,18 +708,18 @@ Ne jamais coder une durée de prêt ou un quota en dur : lire le paramètre.
 
 ---
 
-## 19. Backlog priorisé et planning
+## 23. Backlog priorisé et planning
 
-### 19.1 MoSCoW
+### 23.1 MoSCoW
 
 | Priorité | Contenu |
 | :--- | :--- |
-| **MUST (v1)** | `F-CAT-01→07,09` · `F-ADH-01→05,07,08` · `F-CIR-01→07` · `F-RES-01→04` · `F-STA-01→06` · `F-NOT` (échéances) · `F-ADM` (rôles, paramètres, audit) · `NF-SEC-01→08` · `NF-PERF-01→05` · `NF-DIS-01,03` · `NF-RGPD-01,02` · `NF-MNT-01,07` |
-| **SHOULD (v1 si possible)** | `F-CAT-08,10` · `F-ADH-06,09` · `F-CIR-08,09,11` · `F-RES-05` · `F-STA-07,08` · `F-INT-01,02` · `F-INN-01,03,05,08,10,11` |
+| **MUST (v1)** | `F-CAT-01→07,09` · `F-ADH-01→05,07,08` · `F-CIR-01→07` · `F-RES-01→04` · `F-NOT-01→04,06,07` · `F-ADM-01→04` · `F-LEC-01→07` · `F-STA-01→06` · `NF-SEC-01→08` · `NF-PERF-01→05` · `NF-DIS-01,03` · `NF-RGPD-01,02` · `NF-MNT-01,07` |
+| **SHOULD (v1 si possible)** | `F-CAT-08,10` · `F-ADH-06,09` · `F-CIR-08,09,11` · `F-RES-05` · `F-NOT-05,08` · `F-ADM-05,06,07` · `F-LEC-08` · `F-STA-07,08` · `F-INT-01→04` · `F-INN-01,03,05,08,10,11` |
 | **COULD (v1.1)** | `F-CAT-11` · `F-ADH-10` · `F-RES-06` · `F-STA-09,10` · `F-INN-02,04,06,07,09,12` · MFA, exports PDF |
 | **WON'T (assumé, hors périmètre)** | `F-CIR-10` (PEB) · paiement d'amendes · application mobile native · gestion des périodiques |
 
-### 19.2 Sprints suggérés (8 semaines)
+### 23.2 Sprints suggérés (8 semaines)
 
 | Sprint | Objectif | Livrable démontrable |
 | :--- | :--- | :--- |
@@ -656,11 +732,11 @@ Ne jamais coder une durée de prêt ou un quota en dur : lire le paramètre.
 | **S7** | Décisionnel | Tableau de bord, KPI, graphiques, exports |
 | **S8** | Finition | Accessibilité, tests E2E, documentation, jeu de démonstration |
 
-**Jalon de sécurité :** à la fin de S5, le parcours « prêt → retour » doit fonctionner de bout en bout. Si ce n'est pas le cas, on réduit le périmètre ailleurs — jamais sur +la circulation.
+**Jalon de sécurité :** à la fin de S5, le parcours « prêt → retour » doit fonctionner de bout en bout. Si ce n'est pas le cas, on réduit le périmètre ailleurs — jamais sur la circulation.
 
 ---
 
-## 20. Risques et parades
+## 24. Risques et parades
 
 | Risque | Probabilité | Impact | Parade |
 | :--- | :--- | :--- | :--- |
@@ -674,7 +750,7 @@ Ne jamais coder une durée de prêt ou un quota en dur : lire le paramètre.
 
 ---
 
-## 21. Livrables
+## 25. Livrables
 
 | Livrable | Format | Échéance |
 | :--- | :--- | :--- |
@@ -689,7 +765,7 @@ Ne jamais coder une durée de prêt ou un quota en dur : lire le paramètre.
 
 ---
 
-## 22. Glossaire
+## 26. Glossaire
 
 | Terme | Définition |
 | :--- | :--- |
@@ -708,12 +784,12 @@ Ne jamais coder une durée de prêt ou un quota en dur : lire le paramètre.
 
 ---
 
-## 23. Prochaines étapes (dans l'ordre)
+## 27. Prochaines étapes (dans l'ordre)
 
-1. **Valider ce document** avec l'encadrant — en particulier le §10 (règles de prêt) et le §15 (entités).
+1. **Valider ce document** avec l'encadrant — en particulier le §14 (règles de prêt) et le §19 (entités).
 2. **Produire le MCD formel** à partir de l'annexe A, puis le MLD (passage aux tables).
-3. **Écrire le DDL PostgreSQL** avec les 8 contraintes d'intégrité du §15.3 et les index de performance.
+3. **Écrire le DDL PostgreSQL** avec les 8 contraintes d'intégrité du §19.3 et les index de performance.
 4. **Construire le jeu de démonstration** (500 notices, 200 adhérents, 2 ans d'historique) — indispensable pour démontrer les statistiques.
-5. **Créer `copilot-instructions.md`** (§18.1) avant d'écrire la première ligne de code applicatif.
+5. **Créer `copilot-instructions.md`** (§22.1) avant d'écrire la première ligne de code applicatif.
 
 > **Point d'attention pour la soutenance :** la vraie valeur de ce projet n'est pas le CRUD. C'est la **séparation notice/exemplaire**, les **règles métier paramétrables**, et le **module décisionnel alimenté par un historique fiable**. Ce sont les trois points à mettre en avant dans la démonstration.
