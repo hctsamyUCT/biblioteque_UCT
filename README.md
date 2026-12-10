@@ -1,1 +1,108 @@
-# biblioteque_UCT
+# Bibliothèque UCT
+
+**Une application web de gestion de bibliothèque universitaire, avec un module d'analyse des emprunts.**
+
+Projet BUT 2 Science des Données — IUT d'Aurillac (UCA), 2026/2027.
+
+---
+
+## C'est quoi ce projet ?
+
+Une bibliothèque universitaire gère aujourd'hui son fonds avec des tableurs et des cahiers : impossible de savoir en temps réel si un livre est disponible, les retards se perdent, et les données d'emprunt ne servent à rien.
+
+Ce projet construit **une seule application web** qui remplace tout ça :
+
+- le bibliothécaire prête et récupère un livre en scannant deux codes-barres ;
+- l'étudiant cherche, réserve et prolonge depuis son téléphone ;
+- la direction voit quels ouvrages sont réellement utiles, quels rayons dorment, et à quelles heures la bibliothèque est saturée.
+
+## Ce que le site permettra de faire
+
+| Le bibliothécaire | Le lecteur | L'administrateur |
+| :--- | :--- | :--- |
+| Prêter / rendre en moins de 10 secondes | Chercher un livre sans se connecter | Gérer les comptes et les rôles |
+| Savoir en un écran si un usager peut emprunter | Voir la vraie disponibilité des exemplaires | Modifier les règles de prêt sans redéploiement |
+| Sortir la liste des retards et relancer en un clic | Réserver et suivre sa position dans la file | Consulter le journal d'audit |
+| Ajouter un livre en scannant son ISBN | Prolonger un prêt en deux clics | Exporter les statistiques |
+| Importer le fonds existant depuis Excel | Voir ses échéances et son historique | Sauvegarder et restaurer les données |
+
+## Où en est le projet ?
+
+> **Phase actuelle : conception terminée, développement pas encore commencé.**
+> Aucune ligne de code applicatif n'existe encore. Le présent dépôt contient le dossier de conception complet, prêt à être transformé en base de données puis en application.
+
+| Étape | État |
+| :--- | :--- |
+| Cahier des charges, périmètre, règles métier | ✅ Terminé |
+| Rôles et permissions | ✅ Terminé |
+| Dictionnaire de données (tables, champs, contraintes) | ✅ Terminé |
+| MCD / MLD et script PostgreSQL | ⬜ À faire |
+| Jeu de données de démonstration | ⬜ À faire |
+| Application (API + interface) | ⬜ À faire |
+
+## Le document à lire en premier
+
+👉 **[`CAHIER_DES_CHARGES.md`](CAHIER_DES_CHARGES.md)** — tout le projet y est.
+
+Il est organisé en quatre parties, selon ce que vous cherchez :
+
+| Partie | Contenu | Pour qui |
+| :--- | :--- | :--- |
+| **I — Comprendre** | Contexte, problème, solution, périmètre, acteurs et permissions | Tout le monde, en premier |
+| **II — Fonctionnement** | Les 5 objets du système, le cycle de vie, chaque fonctionnalité expliquée module par module, les 19 règles métier, les parcours utilisateurs | Avant de développer quoi que ce soit |
+| **III — Données** | Circulation de la donnée, dictionnaire complet des 17 tables, contraintes d'intégrité, index, formules des indicateurs | Avant de créer la base |
+| **IV — Construire** | Architecture, tests, exigences mesurables, étapes restantes, planning, risques, guide Copilot | Pour organiser le travail |
+
+## Par où commencer quand on rejoint le projet
+
+1. Lire la **partie I** du dossier (10 minutes) pour comprendre le problème et le vocabulaire.
+2. Lire **§5 et §6** : les cinq objets et leurs cycles de vie. C'est là que 80 % de la compréhension se joue.
+3. Choisir un module dans **§7** et lire son tableau de fonctions — chaque fonction a un identifiant (`F-CIR-02`, `RM-09`…) utilisé ensuite dans les tickets et les commits.
+4. Avant d'écrire du code, lire le **§20** (kit Copilot) et la *Definition of Done*.
+
+**Convention de travail :** toute modification se rattache à un identifiant du dossier. Un ticket sans identifiant n'entre pas dans la version en cours.
+
+## Les trois idées qui structurent le projet
+
+1. **Une notice n'est pas un exemplaire.** *Les Misérables* est une notice ; les trois livres sur l'étagère sont trois exemplaires. Sans cette séparation, impossible de savoir qu'il en reste deux de disponibles.
+2. **Rien ne se supprime.** On archive, on n'efface pas. Sinon les statistiques historiques deviennent fausses dès qu'un livre quitte le fonds.
+3. **Toute règle de prêt est un paramètre.** Durée, quota, prolongations, sanctions : modifiables dans l'interface, jamais codés en dur.
+
+## Stack technique retenue
+
+| Couche | Technologie | Rôle |
+| :--- | :--- | :--- |
+| Base de données | **PostgreSQL** | Intégrité des données et contraintes métier |
+| Backend | **Node.js** (Express) | API et logique applicative |
+| Frontend | **React** (Vite) | Interface réactive, utilisable sur PC, tablette et smartphone |
+| Visualisation | **Chart.js** | Graphiques du tableau de bord |
+| Tests | Vitest · Supertest · Playwright · k6 | Règles métier, API, parcours complets, charge |
+
+## Contenu du dépôt
+
+```
+.
+├─ README.md                 ← vous êtes ici
+└─ CAHIER_DES_CHARGES.md     ← le dossier de conception complet
+```
+
+L'arborescence cible du code (`apps/api`, `apps/web`, `db/migrations`, `docs/`) est décrite au §14.2 du dossier ; elle sera créée au premier sprint.
+
+## Prochaines étapes
+
+1. Valider le dossier avec l'encadrant.
+2. Produire le MCD puis le MLD à partir du §12.
+3. Écrire le script PostgreSQL avec ses contraintes et ses index.
+4. Construire le jeu de démonstration (≈ 500 notices, 200 adhérents, 2 ans d'historique).
+5. Démarrer le sprint 1 : socle technique et CI.
+
+## Équipe et encadrement
+
+| Rôle | Nom |
+| :--- | :--- |
+| Encadrant | Ramzi Benali |
+| Équipe projet | Deborah CYUZUZO · M'mahawa Doss CAMARA · Olanike Oriane AGBATCHI · Celine YANINA · Samy HOUCHAT |
+
+---
+
+*BUT 2 Science des Données — IUT d'Aurillac — Université Clermont Auvergne — 2026/2027*
