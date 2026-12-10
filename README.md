@@ -78,12 +78,34 @@ Il est organisé en quatre parties, selon ce que vous cherchez :
 | Visualisation | **Chart.js** | Graphiques du tableau de bord |
 | Tests | Vitest · Supertest · Playwright · k6 | Règles métier, API, parcours complets, charge |
 
+## Dépôts de référence (déjà téléchargés)
+
+Pour ne pas réinventer ce qui existe, six dépôts GitHub publics servent de modèle. Ils sont clonés dans `references/`, un dossier **non versionné** (106 Mo) : sur une nouvelle machine, `bash scripts/fetch-references.sh` les récupère.
+
+| Dépôt | Ce qu'on y prend |
+| :--- | :--- |
+| [`lucasfhs/library-manager-app`](https://github.com/lucasfhs/library-manager-app) | Le schéma PostgreSQL le plus complet : 9 fonctions PL/pgSQL et 8 triggers (refus par quota, prêt actif unique, recalcul au retour) |
+| [`demirelfth/library-management-system`](https://github.com/demirelfth/library-management-system) | Un squelette Express minimal et lisible : `config` / `controllers` / `models` / `routes`, plus une collection Postman |
+| [`dawoodmuzammil/library_management_system`](https://github.com/dawoodmuzammil/library_management_system) | Les relations et validations vues depuis Sequelize |
+| [`reactchartjs/react-chartjs-2`](https://github.com/reactchartjs/react-chartjs-2) | Les graphiques du tableau de bord (Chart.js pour React) |
+| [`shadcn-ui/ui`](https://github.com/shadcn-ui/ui) | Les composants d'interface : tableaux filtrables, badges « En retard », modales, tiroirs mobiles |
+| [`node-cron/node-cron`](https://github.com/node-cron/node-cron) | Les tâches planifiées : détection des retards, alertes J-3, relances |
+
+👉 **[`references/README.md`](references/README.md)** détaille, pour chaque dépôt, les fichiers exacts à lire et — surtout — **ce qu'il ne faut pas en reprendre** (par exemple leur compteur de stock, contraire à notre règle « la disponibilité se calcule »).
+
+> Ces dépôts sont une **inspiration**, pas une vérité : le modèle de données de référence reste le §12 du cahier des charges.
+
 ## Contenu du dépôt
 
 ```
 .
-├─ README.md                 ← vous êtes ici
-└─ CAHIER_DES_CHARGES.md     ← le dossier de conception complet
+├─ README.md                   ← vous êtes ici
+├─ CAHIER_DES_CHARGES.md       ← le dossier de conception complet
+├─ AGENTS.md                   ← consignes permanentes pour Copilot et les assistants IA
+├─ references/                 ← dépôts de référence clonés (non versionnés)
+│  └─ README.md                ← index : quoi prendre, quoi ne pas prendre
+└─ scripts/
+   └─ fetch-references.sh      ← retélécharge les six dépôts
 ```
 
 L'arborescence cible du code (`apps/api`, `apps/web`, `db/migrations`, `docs/`) est décrite au §14.2 du dossier ; elle sera créée au premier sprint.

@@ -1,0 +1,20 @@
+# Dépendances et artefacts
+node_modules/
+dist/
+build/
+coverage/
+
+# Secrets et environnement
+.env
+.env.*
+!.env.example
+
+# Dépôts GitHub de référence : clonés localement, jamais versionnés
+# (seul l'index references/README.md est suivi)
+references/*
+!references/README.md
+
+# Système
+.DS_Store
+Thumbs.db
+*.log

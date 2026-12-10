@@ -1,0 +1,2 @@
+# Les scripts shell doivent rester en LF, sinon ils cassent sous Linux/macOS
+*.sh text eol=lf

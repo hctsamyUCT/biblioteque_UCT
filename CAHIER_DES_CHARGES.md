@@ -1168,6 +1168,32 @@ Ne jamais coder une durée de prêt ou un quota en dur : lire le paramètre.
 - [ ] Documentation API à jour
 - [ ] Relecture par un autre membre de l'équipe
 
+### 20.4 Les dépôts de référence — et comment s'en servir
+
+Six dépôts publics sont clonés dans `references/` (dossier non versionné, recréé par `scripts/fetch-references.sh`).
+L'index détaillé, fichier par fichier, est dans `references/README.md` ; les consignes permanentes données à
+l'IA sont dans `AGENTS.md`. Principe : **un dépôt de référence est une inspiration, pas une vérité.**
+Le modèle de données de référence reste le §12 ; les règles restent les `RM-01` à `RM-19` du §8.
+
+| Ce qu'on doit produire | Dépôt à consulter | Fichier de départ |
+| :--- | :--- | :--- |
+| Script PostgreSQL, contraintes, triggers | `lucasfhs/library-manager-app` | `backend/database/init.sql` (798 lignes, 9 fonctions, 8 triggers) |
+| API Express, découpage des routes | `demirelfth/library-management-system` | `backend/config`, `backend/controllers`, collection Postman |
+| Relations et validations côté serveur | `dawoodmuzammil/library_management_system` | `models/Book.js`, `models/Loan.js`, `models/User.js` |
+| Graphiques et KPI du §13 | `reactchartjs/react-chartjs-2` | `src/typedCharts.ts` |
+| Interface et tableaux de bord | `shadcn-ui/ui` | `table`, `badge`, `alert-dialog`, `sheet`, `form`, `sonner` |
+| Jobs quotidiens du §11.4 | `node-cron/node-cron` | `src/node-cron.ts` |
+
+**Trois pièges à ne pas recopier** depuis ces dépôts, parce qu'ils contredisent nos décisions structurantes :
+
+1. **Le compteur de stock.** `library-manager-app` maintient une colonne `Quantidade_Disponivel`
+   décrémentée par trigger. Chez nous la disponibilité se **calcule** (§5), sinon un incident en
+   cours d'opération fait dériver le compteur sans que personne ne le voie.
+2. **Le livre sans exemplaire.** Ces trois projets confondent l'œuvre et l'objet physique : impossible
+   d'y suivre un code-barres, une cote ou un exemplaire en réparation. Notre §5.1 existe pour ça.
+3. **Les règles en dur.** Quotas et durées vivent dans leurs fonctions ou leur code applicatif ;
+   chez nous ils sont lus dans la table `parametre` (§12), pour être modifiables sans redéploiement.
+
 ---
 
 ## 21. Glossaire
