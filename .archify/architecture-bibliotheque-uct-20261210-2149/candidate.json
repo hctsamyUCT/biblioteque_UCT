@@ -1,0 +1,158 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Architecture cible — Bibliothèque UCT",
+    "output": ".archify/architecture-bibliotheque-uct-20261210-2149/architecture-bibliotheque-uct.html",
+    "quality_profile": "showcase"
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "public_readers",
+      "type": "external",
+      "label": "Invité / Lecteur",
+      "sublabel": "Catalogue public · portail personnel",
+      "explanation": "Références : CAHIER_DES_CHARGES.md §§ 4.1–4.2 et 7.6."
+    },
+    {
+      "id": "staff",
+      "type": "external",
+      "label": "Bibliothécaire / Admin",
+      "sublabel": "Comptoir · gestion · paramètres",
+      "explanation": "Références : CAHIER_DES_CHARGES.md §§ 4.1–4.3 et 7.8."
+    },
+    {
+      "id": "web",
+      "type": "frontend",
+      "label": "Application web",
+      "sublabel": "React · Vite · PWA · Chart.js",
+      "explanation": "Regroupe le catalogue, les adhérents, la circulation, les réservations, le décisionnel, l'administration et le portail lecteur. PWA et mode hors ligne sont prévus, pas implémentés. Références : CAHIER_DES_CHARGES.md §§ 1.3, 2.1, 10 et 14.1."
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "API REST",
+      "sublabel": "Node.js · Express · Zod · RBAC serveur",
+      "explanation": "Références : CAHIER_DES_CHARGES.md §§ 4.3, 14.1–14.3 et 16.1."
+    },
+    {
+      "id": "services",
+      "type": "backend",
+      "label": "Services métier",
+      "sublabel": "RM-01–RM-19 · contrôles · règles paramétrées",
+      "explanation": "Les contrôles d'éligibilité gardent leur ordre défini; les règles ne sont pas codées en dur. Références : CAHIER_DES_CHARGES.md §§ 7.3, 8 et 14.3."
+    },
+    {
+      "id": "repository",
+      "type": "backend",
+      "label": "Accès aux données",
+      "sublabel": "Repositories · SQL paramétré",
+      "explanation": "Références : CAHIER_DES_CHARGES.md §§ 12.5–12.6 et 14.3."
+    },
+    {
+      "id": "postgres",
+      "type": "database",
+      "label": "PostgreSQL 16",
+      "sublabel": "17 tables · historiques · stat_jour · vues matérialisées",
+      "explanation": "Les 17 tables couvrent le référentiel, les usagers/circulation et le pilotage. Disponibilité, retards et quotas sont calculés. Références : CAHIER_DES_CHARGES.md §§ 11.4, 12 et 14.1."
+    },
+    {
+      "id": "worker",
+      "type": "backend",
+      "label": "Worker planifié",
+      "sublabel": "node-cron · alertes · expiration · stats · RGPD",
+      "explanation": "Références : CAHIER_DES_CHARGES.md §§ 7.5, 11.5 et 14.1."
+    },
+    {
+      "id": "email",
+      "type": "external",
+      "label": "Canal e-mail",
+      "sublabel": "Fournisseur à choisir",
+      "tag": "décision ouverte",
+      "explanation": "Le cahier des charges prévoit les e-mails et relances, sans préciser le fournisseur. Références : CAHIER_DES_CHARGES.md §§ 7.5 et 11.5."
+    }
+  ],
+  "connections": [
+    {
+      "id": "reader-to-web",
+      "from": "public_readers",
+      "to": "web",
+      "label": "recherche · portail · réservations"
+    },
+    {
+      "id": "staff-to-web",
+      "from": "staff",
+      "to": "web",
+      "label": "prêt · retour · administration"
+    },
+    {
+      "id": "web-to-api",
+      "from": "web",
+      "to": "api",
+      "label": "HTTPS · JSON"
+    },
+    {
+      "id": "api-to-services",
+      "from": "api",
+      "to": "services",
+      "label": "requêtes métier · RBAC"
+    },
+    {
+      "id": "services-to-repository",
+      "from": "services",
+      "to": "repository",
+      "label": "lecture · écriture"
+    },
+    {
+      "id": "repository-to-postgres",
+      "from": "repository",
+      "to": "postgres",
+      "label": "SQL · transactions"
+    },
+    {
+      "id": "worker-to-postgres",
+      "from": "worker",
+      "to": "postgres",
+      "label": "agrégats · expirations · anonymisation"
+    },
+    {
+      "id": "worker-to-email",
+      "from": "worker",
+      "to": "email",
+      "label": "alertes et relances"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Règles métier fondatrices",
+      "items": [
+        "Notice ≠ exemplaire; le prêt porte sur un exemplaire, la réservation sur une notice.",
+        "Disponibilité calculée; au plus un prêt actif par exemplaire; file de réservation FIFO et retrait sous 48 h.",
+        "RM-01 à RM-19 sont paramétrables; une modification ne réécrit pas les prêts en cours."
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Sécurité et conservation",
+      "items": [
+        "RBAC vérifié côté serveur à chaque requête; MFA obligatoire pour les administrateurs.",
+        "Archivage logique, journal d'audit en ajout seul, puis anonymisation des prêts après 3 ans.",
+        "Les règles de prêt résident dans les services métier, pas dans React ni dans les contrôleurs."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Périmètre et état du projet",
+      "items": [
+        "Le dossier décrit une architecture cible; le développement applicatif n'a pas commencé.",
+        "Prioriser le MUST de la v1; PEB, paiement d'amendes et application mobile native sont hors périmètre.",
+        "Prochaines fondations : valider le MCD/MLD, créer le schéma SQL et préparer les données de démonstration.",
+        "Le fournisseur e-mail n'est pas précisé dans le cahier des charges."
+      ]
+    }
+  ]
+}

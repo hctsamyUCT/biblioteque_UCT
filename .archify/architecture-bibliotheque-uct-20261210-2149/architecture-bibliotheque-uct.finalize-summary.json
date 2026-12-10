@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "C:\\Users\\hp\\.copilot\\repos\\copilot-worktrees\\biblioteque\\hctsamyuct-super-giggle\\.archify\\architecture-bibliotheque-uct-20261210-2149\\candidate.json",
+    "sha256": "3ca41512334d2aa5d7ab9a3010521956117aeba262107fbc226fd3e1604996e2",
+    "bytes": 5711
+  },
+  "artifact": {
+    "path": "C:\\Users\\hp\\.copilot\\repos\\copilot-worktrees\\biblioteque\\hctsamyuct-super-giggle\\.archify\\architecture-bibliotheque-uct-20261210-2149\\architecture-bibliotheque-uct.html",
+    "sha256": "3acf72d97b21e64ca99fcabe249749e21865102e712aab666bc582cc80b23ad1",
+    "bytes": 946785
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "C:\\Users\\hp\\.copilot\\repos\\copilot-worktrees\\biblioteque\\hctsamyuct-super-giggle\\.archify\\architecture-bibliotheque-uct-20261210-2149\\architecture-bibliotheque-uct.finalize.json",
+    "summaryReceipt": "C:\\Users\\hp\\.copilot\\repos\\copilot-worktrees\\biblioteque\\hctsamyuct-super-giggle\\.archify\\architecture-bibliotheque-uct-20261210-2149\\architecture-bibliotheque-uct.finalize-summary.json",
+    "browserCheckReceipt": "C:\\Users\\hp\\.copilot\\repos\\copilot-worktrees\\biblioteque\\hctsamyuct-super-giggle\\.archify\\architecture-bibliotheque-uct-20261210-2149\\architecture-bibliotheque-uct.browser-check.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.5",
+    "availableVersion": "3.3.5",
+    "releaseNotes": null,
+    "checkedAt": "2026-12-10T20:53:00.750Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 23343,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

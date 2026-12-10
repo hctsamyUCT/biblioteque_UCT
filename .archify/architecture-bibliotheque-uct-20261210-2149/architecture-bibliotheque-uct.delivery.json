@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "0de33c75-718f-425f-83ac-1a8668727bcd",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "C:\\Users\\hp\\.copilot\\repos\\copilot-worktrees\\biblioteque\\hctsamyuct-super-giggle\\.archify\\architecture-bibliotheque-uct-20261210-2149\\candidate.json",
+  "output": "C:\\Users\\hp\\.copilot\\repos\\copilot-worktrees\\biblioteque\\hctsamyuct-super-giggle\\.archify\\architecture-bibliotheque-uct-20261210-2149\\architecture-bibliotheque-uct.html",
+  "specification": {
+    "sha256": "3ca41512334d2aa5d7ab9a3010521956117aeba262107fbc226fd3e1604996e2",
+    "bytes": 5711
+  },
+  "artifact": {
+    "sha256": "3acf72d97b21e64ca99fcabe249749e21865102e712aab666bc582cc80b23ad1",
+    "bytes": 946785
+  }
+}
