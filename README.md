@@ -28,15 +28,16 @@ Ce projet construit **une seule application web** qui remplace tout ça :
 
 ## Où en est le projet ?
 
-> **Phase actuelle : conception terminée, développement pas encore commencé.**
-> Aucune ligne de code applicatif n'existe encore. Le présent dépôt contient le dossier de conception complet, prêt à être transformé en base de données puis en application.
+> **Phase actuelle : conception et base de données terminées, développement applicatif pas encore commencé.**
+> Le dossier de conception est complet et le schéma PostgreSQL est exécutable. Aucune ligne de code applicatif (API, interface) n'existe encore.
 
 | Étape | État |
 | :--- | :--- |
 | Cahier des charges, périmètre, règles métier | ✅ Terminé |
 | Rôles et permissions | ✅ Terminé |
 | Dictionnaire de données (tables, champs, contraintes) | ✅ Terminé |
-| MCD / MLD et script PostgreSQL | ⬜ À faire |
+| MCD / MLD | ✅ Terminé ([`MCD.md`](MCD.md)) |
+| Script PostgreSQL (tables, contraintes, triggers, vues) | ✅ Terminé ([`database/schema.sql`](database/schema.sql)) |
 | Jeu de données de démonstration | ⬜ À faire |
 | Application (API + interface) | ⬜ À faire |
 
@@ -100,8 +101,11 @@ Pour ne pas réinventer ce qui existe, six dépôts GitHub publics servent de mo
 ```
 .
 ├─ README.md                   ← vous êtes ici
-├─ CAHIER_DES_CHARGES.md       ← le dossier de conception complet
+├─ CAHIER_DES_CHARGES.md       ← le dossier de conception complet (le quoi et le pourquoi)
+├─ MCD.md                      ← le modèle de données (le comment, côté base)
 ├─ AGENTS.md                   ← consignes permanentes pour Copilot et les assistants IA
+├─ database/
+│  └─ schema.sql               ← le script PostgreSQL exécutable
 ├─ references/                 ← dépôts de référence clonés (non versionnés)
 │  └─ README.md                ← index : quoi prendre, quoi ne pas prendre
 └─ scripts/
@@ -112,11 +116,10 @@ L'arborescence cible du code (`apps/api`, `apps/web`, `db/migrations`, `docs/`) 
 
 ## Prochaines étapes
 
-1. Valider le dossier avec l'encadrant.
-2. Produire le MCD puis le MLD à partir du §12.
-3. Écrire le script PostgreSQL avec ses contraintes et ses index.
-4. Construire le jeu de démonstration (≈ 500 notices, 200 adhérents, 2 ans d'historique).
-5. Démarrer le sprint 1 : socle technique et CI.
+1. Valider le dossier et le MCD avec l'encadrant.
+2. Charger `database/schema.sql` dans un PostgreSQL local et vérifier les 19 paramètres.
+3. Construire le jeu de démonstration (≈ 500 notices, 200 adhérents, 2 ans d'historique).
+4. Créer `.github/copilot-instructions.md` puis démarrer le sprint 1 : socle technique et CI.
 
 ## Équipe et encadrement
 

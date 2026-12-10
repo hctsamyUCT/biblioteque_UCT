@@ -640,7 +640,9 @@ pret  ──(job quotidien)──▶  stat_jour  ──▶  graphiques et KPI
 
 ## 12. Les données à garder pour construire la base
 
-> **Statut :** cette section est le **dictionnaire de données**. C'est la matière première directe du MCD, du MLD et du script SQL de la version suivante (`MCD.md` + `schema.sql`). Aucun code SQL n'est écrit ici.
+> **Statut :** cette section est le **dictionnaire de données**. C'est la matière première directe du MCD, du MLD et du script SQL. Aucun code SQL n'est écrit ici.
+>
+> **Suite :** le MCD formel est dans [`MCD.md`](MCD.md) et sa traduction exécutable dans [`database/schema.sql`](database/schema.sql). En cas d'écart, c'est le §12 qui fait foi pour les besoins, et `MCD.md` §9 qui documente les choix d'implémentation.
 
 ### 12.1 Vue d'ensemble du modèle
 
@@ -1035,8 +1037,8 @@ route  →  controller  →   service   →  repository  →  PostgreSQL
 | Analyse critique de l'énoncé, règles métier | ✅ Fait (§3, §8) |
 | Rôles et matrice de permissions | ✅ Fait (§4) |
 | Dictionnaire de données (entités, champs, contraintes) | ✅ Fait (§12) |
-| MCD formel et MLD | ❌ À faire — prochaine étape |
-| Script de création de la base | ❌ À faire |
+| MCD formel et MLD | ✅ Fait ([`MCD.md`](MCD.md)) |
+| Script de création de la base | ✅ Fait ([`database/schema.sql`](database/schema.sql)) |
 | Jeu de données de démonstration | ❌ À faire |
 | Développement de l'application | ❌ À faire |
 | Documentation utilisateur et technique finale | ❌ À faire |
@@ -1046,8 +1048,8 @@ route  →  controller  →   service   →  repository  →  PostgreSQL
 À faire **dans cet ordre**, sans exception : chaque étape sert de fondation à la suivante.
 
 1. **Valider ce document** avec l'encadrant, en particulier le §8 (règles de prêt) et le §12 (données).
-2. **Produire le MCD formel** à partir du §12, puis le MLD (passage aux tables avec clés et cardinalités).
-3. **Écrire le script PostgreSQL** : tables, types, clés étrangères, les 8 contraintes du §12.5, les index du §12.6.
+2. ✅ **MCD formel et MLD** — fait dans `MCD.md` (17 entités, cardinalités, passage au relationnel).
+3. ✅ **Script PostgreSQL** — fait dans `database/schema.sql` : tables, types, clés étrangères, contraintes du §12.5, index du §12.6, 26 triggers, 8 vues, 19 paramètres.
 4. **Construire le jeu de démonstration** : ~500 notices, ~200 adhérents, 2 ans d'historique de prêts. Sans lui, les statistiques resteront vides en soutenance.
 5. **Créer `.github/copilot-instructions.md`** (§20.1) avant de générer le moindre fichier de code.
 
