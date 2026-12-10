@@ -1,0 +1,9 @@
+# Prompt Archify — Bibliothèque UCT
+
+Analyse intégralement les documents du dépôt, en particulier `README.md` et `CAHIER_DES_CHARGES.md`, qui est la référence fonctionnelle du projet. Produis un diagramme d’architecture cible interactif, autonome et lisible en français, à partir des exigences documentées.
+
+Le dépôt est actuellement au stade de conception : ne présente aucun composant, flux ou comportement comme déjà implémenté. Montre les acteurs (invité, lecteur, bibliothécaire, administrateur), l’interface React/Vite/PWA, l’API REST Node.js/Express, ses couches route → controller → service → repository, PostgreSQL 16 et le worker planifié `node-cron`. Fais apparaître les responsabilités du catalogue, des adhérents, de la circulation, des réservations, des notifications, des statistiques et de l’administration, sans transformer chaque fonctionnalité en nœud.
+
+Rends lisibles les flux essentiels : prêt et retour au comptoir, réservation FIFO, notifications, alimentation des agrégats statistiques et anonymisation planifiée. Préserve les invariants : notice distincte d’exemplaire, prêt portant sur un exemplaire, réservation portant sur une notice, disponibilité calculée, au plus un prêt actif par exemplaire, règles RM-01 à RM-19 paramétrables, autorisations RBAC côté serveur, audit en ajout seul, archivage plutôt que suppression et anonymisation après trois ans. Distingue clairement le périmètre MUST de la v1 des options ultérieures et des exclusions.
+
+Le fournisseur e-mail n’étant pas nommé dans le dossier, signale-le comme une décision à prendre plutôt que d’inventer un service. Utilise des références de source vers les sections pertinentes de `CAHIER_DES_CHARGES.md`. Termine par les prochaines fondations du projet (MCD/MLD, schéma SQL, données de démonstration), sans modifier le code ni prétendre avoir exécuté l’application.
