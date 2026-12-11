@@ -13,9 +13,9 @@
 --  ----------------
 --  Aucune disponibilité n'est stockée. Il n'existe ni `notice.nombre_disponible`
 --  ni `exemplaire.disponible`. La disponibilité est toujours CALCULÉE à partir
---  des prêts ouverts (voir fn_exemplaire_disponible et vue_notice_disponibilite).
---  `exemplaire.statut` décrit l'état PHYSIQUE de l'objet (en rayon, en
---  réparation, perdu…), jamais un compteur. C'est ce qui rend le modèle
+--  des prêts ouverts et réservations affectées (voir fn_exemplaire_disponible
+--  et vue_notice_disponibilite). `exemplaire.statut` décrit l'état PHYSIQUE
+--  de l'objet (en rayon, en réparation, perdu…), jamais un compteur. C'est ce qui rend le modèle
 --  impossible à désynchroniser, contrairement à `Quantidade_Disponivel` dans
 --  library-manager-app/backend/database/init.sql.
 --
@@ -64,8 +64,7 @@ END $$;
 DO $$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'statut_exemplaire') THEN
         CREATE TYPE statut_exemplaire AS ENUM (
-            'DISPONIBLE', 'EMPRUNTE', 'RESERVE',
-            'EN_REPARATION', 'EN_TRANSFERT', 'PERDU', 'RETIRE'
+            'DISPONIBLE', 'EN_REPARATION', 'EN_TRANSFERT', 'PERDU', 'RETIRE'
         );
     END IF;
 END $$;
@@ -255,7 +254,7 @@ CREATE TABLE IF NOT EXISTS exemplaire (
 );
 
 COMMENT ON TABLE  exemplaire IS 'Objet physique. Le statut décrit l''état réel de l''objet ; la disponibilité au prêt se calcule (fn_exemplaire_disponible).';
-COMMENT ON COLUMN exemplaire.statut IS 'DISPONIBLE = en rayon. RESERVE = mis de côté pour un lecteur (48 h). Aucun de ces états ne remplace le calcul de disponibilité.';
+COMMENT ON COLUMN exemplaire.statut IS 'État physique uniquement. Les prêts et réservations affectées sont lus dans leurs propres tables pour calculer la disponibilité.';
 
 -- -----------------------------------------------------------------------------
 --  2.7 pret — le cœur du système
@@ -290,17 +289,15 @@ CREATE TABLE IF NOT EXISTS reservation (
     notice_id       uuid NOT NULL REFERENCES notice(id),
     adherent_id     uuid NOT NULL REFERENCES adherent(id),
     date_demande    timestamptz NOT NULL DEFAULT now(),
-    rang            smallint NOT NULL,
     statut          statut_reservation NOT NULL DEFAULT 'EN_ATTENTE',
     date_expiration timestamptz,
     exemplaire_id   uuid REFERENCES exemplaire(id),
     cree_le         timestamptz NOT NULL DEFAULT now(),
     modifie_le      timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT ck_reservation_rang CHECK (rang >= 1),
     CONSTRAINT ck_reservation_expiration CHECK (statut <> 'PRETE' OR date_expiration IS NOT NULL)
 );
 
-COMMENT ON TABLE  reservation IS 'File FIFO par notice. Le rang est recalculé à chaque départ (fn_renumeroter_file) et l''exemplaire n''est affecté qu''au passage en PRETE.';
+COMMENT ON TABLE  reservation IS 'File FIFO par notice, ordonnée par date_demande puis id. Le rang affiché est calculé dans vue_file_attente.';
 
 -- -----------------------------------------------------------------------------
 --  2.9 sanction — suspensions calculées ou manuelles
@@ -424,6 +421,7 @@ CREATE INDEX IF NOT EXISTS ix_adherent_nom            ON adherent (nom, prenom);
 -- Recherche documentaire
 CREATE UNIQUE INDEX IF NOT EXISTS ux_notice_isbn ON notice (isbn) WHERE isbn IS NOT NULL;
 CREATE INDEX IF NOT EXISTS ix_notice_titre   ON notice (lower(titre));
+CREATE INDEX IF NOT EXISTS ix_notice_recherche ON notice USING GIN (recherche);
 CREATE INDEX IF NOT EXISTS ix_notice_genre   ON notice_genre (genre_id);
 CREATE INDEX IF NOT EXISTS ix_notice_auteur  ON notice_auteur (auteur_id);
 CREATE INDEX IF NOT EXISTS ix_exemplaire_notice ON exemplaire (notice_id);
@@ -439,7 +437,10 @@ CREATE INDEX IF NOT EXISTS ix_pret_notice    ON pret (cree_le);
 CREATE UNIQUE INDEX IF NOT EXISTS ux_reservation_active
     ON reservation (notice_id, adherent_id)
     WHERE statut IN ('EN_ATTENTE', 'PRETE');
-CREATE INDEX IF NOT EXISTS ix_reservation_file ON reservation (notice_id, statut, rang);
+CREATE INDEX IF NOT EXISTS ix_reservation_file ON reservation (notice_id, date_demande, id)
+    WHERE statut IN ('EN_ATTENTE', 'PRETE');
+CREATE INDEX IF NOT EXISTS ix_reservation_exemplaire_prete ON reservation (exemplaire_id)
+    WHERE statut = 'PRETE' AND exemplaire_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS ix_reservation_adherent ON reservation (adherent_id, statut);
 
 -- Sanctions et notifications
@@ -710,8 +711,8 @@ AS $$
       AND current_date BETWEEN s.date_debut AND s.date_fin;
 $$;
 
--- LA fonction de disponibilité : un exemplaire est disponible si son état
--- physique le permet ET qu'aucun prêt n'est ouvert dessus.
+-- La disponibilité combine l'état physique, les prêts ouverts et les copies
+-- déjà affectées à une réservation.
 CREATE OR REPLACE FUNCTION fn_exemplaire_disponible(p_exemplaire_id uuid)
 RETURNS boolean
 LANGUAGE sql STABLE
@@ -724,6 +725,10 @@ AS $$
           AND NOT EXISTS (
               SELECT 1 FROM pret p
               WHERE p.exemplaire_id = e.id AND p.statut = 'EN_COURS'
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM reservation r
+              WHERE r.exemplaire_id = e.id AND r.statut = 'PRETE'
           )
     );
 $$;
@@ -842,8 +847,7 @@ BEGIN
     RETURN NEW;
 END $$;
 
--- 6.3 Effets de bord d'un prêt créé : l'objet quitte le rayon, la réservation
---     du lecteur est honorée, la file avance.
+-- 6.3 Effets d'un prêt : la réservation du lecteur est honorée et la file avance.
 CREATE OR REPLACE FUNCTION fn_pret_apres_insert()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -851,29 +855,21 @@ AS $$
 DECLARE
     v_notice   uuid;
     v_res      reservation%ROWTYPE;
-    v_ex_res   uuid;
 BEGIN
     SELECT notice_id INTO v_notice FROM exemplaire WHERE id = NEW.exemplaire_id;
-
-    UPDATE exemplaire SET statut = 'EMPRUNTE' WHERE id = NEW.exemplaire_id;
 
     SELECT * INTO v_res
     FROM reservation
     WHERE notice_id = v_notice
       AND adherent_id = NEW.adherent_id
       AND statut IN ('EN_ATTENTE', 'PRETE')
-    ORDER BY rang
+    ORDER BY date_demande, id
     LIMIT 1;
 
     IF FOUND THEN
-        v_ex_res := v_res.exemplaire_id;
         UPDATE reservation SET statut = 'RETIREE' WHERE id = v_res.id;
-        -- Le lecteur a emprunté un autre exemplaire : celui qui lui était
-        -- réservé repart en rayon.
-        IF v_ex_res IS NOT NULL AND v_ex_res <> NEW.exemplaire_id THEN
-            UPDATE exemplaire SET statut = 'DISPONIBLE'
-            WHERE id = v_ex_res AND statut = 'RESERVE';
-        END IF;
+        -- La réservation libère automatiquement sa copie si elle n'a pas
+        -- été empruntée : la disponibilité est calculée depuis la réservation.
     END IF;
 
     PERFORM fn_servir_reservations(v_notice);
@@ -946,10 +942,6 @@ BEGIN
     IF v_retard > 0 THEN
         PERFORM fn_creer_sanction_retard(NEW.id, v_retard);
     END IF;
-
-    UPDATE exemplaire
-    SET statut = 'DISPONIBLE'
-    WHERE id = NEW.exemplaire_id AND statut = 'EMPRUNTE';
 
     PERFORM fn_servir_reservations(v_notice);
     RETURN NULL;
@@ -1043,7 +1035,7 @@ BEGIN
     RETURN v_pret;
 END $$;
 
--- 6.8 Réservations : rang, quota, cohérence.
+-- 6.8 Réservations : quota et cohérence.
 CREATE OR REPLACE FUNCTION fn_reservation_avant_insert()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -1083,42 +1075,8 @@ BEGIN
 
     NEW.statut := 'EN_ATTENTE';
     NEW.date_demande := coalesce(NEW.date_demande, now());
-    NEW.rang := coalesce(
-        (SELECT max(rang) FROM reservation
-         WHERE notice_id = NEW.notice_id AND statut IN ('EN_ATTENTE', 'PRETE')),
-        0
-    ) + 1;
 
     RETURN NEW;
-END $$;
-
--- Recalcule la file d'une notice : 1, 2, 3… sans trou.
-CREATE OR REPLACE FUNCTION fn_renumeroter_file(p_notice_id uuid)
-RETURNS void
-LANGUAGE plpgsql
-AS $$
-BEGIN
-    WITH classement AS (
-        SELECT id, row_number() OVER (ORDER BY rang, date_demande) AS nouveau_rang
-        FROM reservation
-        WHERE notice_id = p_notice_id AND statut = 'EN_ATTENTE'
-          AND rang > 0
-    )
-    UPDATE reservation r
-    SET rang = c.nouveau_rang
-    FROM classement c
-    WHERE r.id = c.id AND r.rang <> c.nouveau_rang;
-END $$;
-
-CREATE OR REPLACE FUNCTION fn_reservation_apres_update()
-RETURNS trigger
-LANGUAGE plpgsql
-AS $$
-BEGIN
-    IF NEW.statut <> OLD.statut AND NEW.statut IN ('RETIREE', 'EXPIREE', 'ANNULEE') THEN
-        PERFORM fn_renumeroter_file(NEW.notice_id);
-    END IF;
-    RETURN NULL;
 END $$;
 
 -- Sert la file tant qu'il reste un exemplaire libre sur la notice.
@@ -1138,7 +1096,7 @@ BEGIN
         SELECT * INTO v_res
         FROM reservation
         WHERE notice_id = p_notice_id AND statut = 'EN_ATTENTE'
-        ORDER BY rang, date_demande
+        ORDER BY date_demande, id
         LIMIT 1;
         EXIT WHEN NOT FOUND;
 
@@ -1147,6 +1105,7 @@ BEGIN
         WHERE e.notice_id = p_notice_id
           AND e.statut = 'DISPONIBLE'
           AND NOT EXISTS (SELECT 1 FROM pret p WHERE p.exemplaire_id = e.id AND p.statut = 'EN_COURS')
+          AND NOT EXISTS (SELECT 1 FROM reservation r WHERE r.exemplaire_id = e.id AND r.statut = 'PRETE')
         ORDER BY e.code_barre
         LIMIT 1;
         EXIT WHEN v_ex IS NULL;
@@ -1156,8 +1115,6 @@ BEGIN
             exemplaire_id = v_ex,
             date_expiration = now() + make_interval(hours => v_delai_h)
         WHERE id = v_res.id;
-
-        UPDATE exemplaire SET statut = 'RESERVE' WHERE id = v_ex;
 
         INSERT INTO notification (adherent_id, reservation_id, type, contenu)
         VALUES (v_res.adherent_id, v_res.id, 'RESERVATION_DISPONIBLE',
@@ -1229,12 +1186,6 @@ BEGIN
         FOR UPDATE
     LOOP
         UPDATE reservation SET statut = 'EXPIREE' WHERE id = v_res.id;
-
-        IF v_res.exemplaire_id IS NOT NULL
-           AND EXISTS (SELECT 1 FROM exemplaire WHERE id = v_res.exemplaire_id AND statut = 'RESERVE')
-           AND NOT EXISTS (SELECT 1 FROM pret WHERE exemplaire_id = v_res.exemplaire_id AND statut = 'EN_COURS') THEN
-            UPDATE exemplaire SET statut = 'DISPONIBLE' WHERE id = v_res.exemplaire_id;
-        END IF;
 
         PERFORM fn_servir_reservations(v_res.notice_id);
         v_nb := v_nb + 1;
@@ -1605,9 +1556,8 @@ CREATE TRIGGER trg_20_reservation_horodatage
     FOR EACH ROW EXECUTE FUNCTION fn_horodatage();
 
 DROP TRIGGER IF EXISTS trg_30_reservation_apres_update ON reservation;
-CREATE TRIGGER trg_30_reservation_apres_update
-    AFTER UPDATE ON reservation
-    FOR EACH ROW EXECUTE FUNCTION fn_reservation_apres_update();
+DROP FUNCTION IF EXISTS fn_reservation_apres_update();
+DROP FUNCTION IF EXISTS fn_renumeroter_file(uuid);
 
 -- Protections
 DROP TRIGGER IF EXISTS trg_30_adherent_interdire_suppression ON adherent;
@@ -1709,8 +1659,14 @@ SELECT n.id,
        n.statut,
        count(e.id) FILTER (WHERE e.statut NOT IN ('PERDU', 'RETIRE')) AS nb_exemplaires,
        count(e.id) FILTER (WHERE fn_exemplaire_disponible(e.id))         AS nb_disponibles,
-       count(e.id) FILTER (WHERE e.statut = 'EMPRUNTE')                  AS nb_empruntes,
-       count(e.id) FILTER (WHERE e.statut = 'RESERVE')                   AS nb_reserves,
+       count(e.id) FILTER (WHERE EXISTS (
+           SELECT 1 FROM pret p
+           WHERE p.exemplaire_id = e.id AND p.statut = 'EN_COURS'
+       )) AS nb_empruntes,
+       count(e.id) FILTER (WHERE EXISTS (
+           SELECT 1 FROM reservation r
+           WHERE r.exemplaire_id = e.id AND r.statut = 'PRETE'
+       )) AS nb_reserves,
        (SELECT count(*) FROM reservation r
         WHERE r.notice_id = n.id AND r.statut IN ('EN_ATTENTE', 'PRETE')) AS nb_reservations
 FROM notice n
@@ -1782,6 +1738,12 @@ COMMENT ON VIEW vue_adherent_dossier IS 'Répond en une ligne à la question pos
 
 DROP VIEW IF EXISTS vue_file_attente;
 CREATE VIEW vue_file_attente AS
+WITH file_active AS (
+    SELECT id,
+           row_number() OVER (PARTITION BY notice_id ORDER BY date_demande, id) AS rang
+    FROM reservation
+    WHERE statut IN ('EN_ATTENTE', 'PRETE')
+)
 SELECT r.id,
        r.notice_id,
        n.titre,
@@ -1789,7 +1751,7 @@ SELECT r.id,
        a.numero_carte,
        a.nom,
        a.prenom,
-       r.rang,
+       f.rang,
        r.statut,
        r.date_demande,
        r.date_expiration,
@@ -1799,6 +1761,7 @@ SELECT r.id,
             THEN greatest(0, extract(epoch FROM (r.date_expiration - now())) / 3600)::integer
             ELSE NULL END AS heures_restantes
 FROM reservation r
+LEFT JOIN file_active f ON f.id = r.id
 JOIN notice n     ON n.id = r.notice_id
 JOIN adherent a   ON a.id = r.adherent_id
 LEFT JOIN exemplaire e ON e.id = r.exemplaire_id;

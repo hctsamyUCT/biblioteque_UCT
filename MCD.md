@@ -6,7 +6,7 @@ Encadrant : Ramzi Benali
 
 > **Documents liés**
 > - `CAHIER_DES_CHARGES.md` §12 — dictionnaire de données d'origine (les besoins).
-> - `database/schema.sql` — traduction complète de ce MCD en PostgreSQL (17 tables, 15 énumérations, 26 triggers, 8 vues).
+> - `database/schema.sql` — traduction complète de ce MCD en PostgreSQL (17 tables, 15 énumérations, 25 triggers, 8 vues).
 > - `references/library-manager-app/` — dépôt d'inspiration pour les triggers. Il n'est **pas** recopié : voir §9.3.
 
 ---
@@ -141,7 +141,7 @@ Légende : **`PK`** clé primaire · **`FK`** clé étrangère · *(nul)* = auto
 | `annee` | smallint | 1500 → 2100 | Filtre, statistiques |
 | `langue` | varchar(5) | défaut `fr` | Filtre |
 | `resume` | text | *(nul)* | Fiche + recherche |
-| `cote` | varchar(30) | *(nul)* | Localisation en rayon |
+| `cote` | varchar(30) | *(nul)* | Cote de classement du titre |
 | `couverture_url` | varchar(500) | *(nul)* | Affichage |
 | `statut` | enum | `ACTIVE` / `ARCHIVE` | Archivage logique |
 | `recherche` | tsvector | *(calculé)* | Plein texte pondéré |
@@ -167,13 +167,13 @@ Légende : **`PK`** clé primaire · **`FK`** clé étrangère · *(nul)* = auto
 | `id` | uuid | PK | — |
 | `code_barre` | varchar(30) | unique, non nul | Scan au comptoir |
 | `notice_id` | uuid | FK, non nul | Œuvre rattachée |
-| `statut` | enum | 7 valeurs (§10.1) | État physique |
+| `statut` | enum | `DISPONIBLE` / `EN_REPARATION` / `EN_TRANSFERT` / `PERDU` / `RETIRE` | État physique uniquement |
 | `etat` | enum | `NEUF` / `BON` / `USE` / `DEGRADE` | Désherbage |
 | `localisation` | varchar(60) | *(nul)* | Rayon / étagère |
 | `date_acquisition` | date | *(nul)* | Ancienneté du fonds |
 | `prix` | numeric(8,2) | ≥ 0, *(nul)* | Valeur de remplacement |
 
-> **`statut` n'est pas la disponibilité.** `DISPONIBLE` veut dire « en rayon, en état de partir ». La question « puis-je le prêter maintenant ? » se répond par `fn_exemplaire_disponible(id)`, qui vérifie en plus qu'aucun prêt n'est ouvert.
+> **`statut` n'est pas la disponibilité.** Il décrit l'état physique de la copie ; `localisation` précise son rayon. La question « puis-je le prêter maintenant ? » se répond par `fn_exemplaire_disponible(id)`, qui vérifie aussi l'absence de prêt ouvert et de réservation affectée.
 
 ### 4.7 `PRET` — le cœur
 
@@ -200,12 +200,12 @@ Légende : **`PK`** clé primaire · **`FK`** clé étrangère · *(nul)* = auto
 | `notice_id` | uuid | FK | On réserve un **titre** |
 | `adherent_id` | uuid | FK | — |
 | `date_demande` | timestamptz | défaut maintenant | Ordre d'arrivée |
-| `rang` | smallint | ≥ 1, recalculé | Position affichée |
 | `statut` | enum | `EN_ATTENTE` / `PRETE` / `RETIREE` / `EXPIREE` / `ANNULEE` | Cycle de vie |
 | `date_expiration` | timestamptz | requise si `PRETE` | 48 h |
 | `exemplaire_id` | uuid | FK *(nul)* | Copie mise de côté |
 
 **Contrainte :** une seule réservation active par couple (`notice_id`, `adherent_id`).
+La position affichée est calculée par `row_number()` depuis `date_demande`, avec `id` comme départage stable. Elle n'est pas stockée ni renumérotée à chaque sortie de file.
 
 ### 4.9 `SANCTION` — suspensions
 
@@ -274,7 +274,7 @@ Notation : `(min, max)` du côté de l'entité citée.
 | `EXEMPLAIRE` | (1,1) | (0,N) | `PRET` | 1 → 0,N **historique** ; au plus 1 actif à la fois |
 | `ADHERENT` | (1,1) | (0,N) | `PRET` | Un adhérent sans prêt est normal |
 | `ADHERENT` | (1,1) | (0,N) | `RESERVATION` | Maximum 3 actives (RM-10) |
-| `NOTICE` | (1,1) | (0,N) | `RESERVATION` | File FIFO par `rang` |
+| `NOTICE` | (1,1) | (0,N) | `RESERVATION` | File FIFO par `date_demande`, puis `id` |
 | `ADHERENT` | (1,1) | (0,N) | `SANCTION` | Une seule active à un instant donné (fenêtre de dates) |
 | `ADHERENT` | (1,1) | (0,N) | `NOTIFICATION` | Traçabilité des envois |
 | `PRET` | (1,1) | (0,N) | `NOTIFICATION` | J-3, J-1, J+1, J+7, J+15 |
@@ -331,7 +331,7 @@ C'est la partie qui distingue ce modèle de `library-manager-app`. Dans le dép�
 
 | Question | Réponse | Objet SQL |
 | :--- | :--- | :--- |
-| Cet exemplaire est-il prêtable ? | statut `DISPONIBLE` **et** aucun prêt ouvert | `fn_exemplaire_disponible(uuid)` |
+| Cet exemplaire est-il prêtable ? | statut physique `DISPONIBLE`, aucun prêt ouvert et aucune réservation affectée | `fn_exemplaire_disponible(uuid)` |
 | Combien d'exemplaires disponibles ? | comptage à la volée | `vue_notice_disponibilite` |
 | Ce prêt est-il en retard ? | `date_echeance < current_date` | `vue_pret.en_retard` |
 | De combien de jours ? | `current_date - date_echeance` | `vue_pret.jours_retard` |
@@ -341,6 +341,7 @@ C'est la partie qui distingue ce modèle de `library-manager-app`. Dans le dép�
 | Quelle échéance pour ce prêt ? | durée du type + jours ouvrés | `fn_echeance(uuid, date)` |
 | Quels sont les titres les plus empruntés ? | agrégation sur `pret` | `fn_top_notices(début, fin, n)` |
 | Faut-il acheter ce titre ? | réservations ≥ 2 et 0 disponible | `fn_generer_suggestions()` |
+| Quelle place dans la file ? | classement des demandes actives par date et identifiant | `vue_file_attente.rang` |
 
 **Conséquence sur les performances :** toutes ces lectures passent par des index (`ux_pret_actif_par_exemplaire`, `ix_pret_echeance`, `ix_reservation_file`). À l'échelle du projet (quelques milliers de notices, dizaines de milliers de prêts), le calcul reste instantané. Le tableau de bord, lui, ne lit jamais `pret` en entier : il lit `stat_jour`, alimenté la nuit.
 
@@ -355,10 +356,9 @@ C'est la partie qui distingue ce modèle de `library-manager-app`. Dans le dép�
 | `trg_10_pret_avant_insert` | BEFORE INSERT `pret` | Calcule l'échéance, exécute les 7 contrôles |
 | `trg_15_pret_avant_update` | BEFORE UPDATE `pret` | Interdit de réécrire le passé, valide la clôture |
 | `trg_20_pret_horodatage` | BEFORE I/U | `modifie_le` |
-| `trg_40_pret_apres_insert` | AFTER INSERT `pret` | Exemplaire → `EMPRUNTE`, réservation honorée, file servie |
-| `trg_50_pret_apres_update` | AFTER UPDATE `pret` | Sanction si retard, exemplaire remis en circulation, file servie |
-| `trg_10_reservation_avant_insert` | BEFORE INSERT | Rang, quotas (RM-10), validité du dossier |
-| `trg_30_reservation_apres_update` | AFTER UPDATE | Recalcule la file quand une réservation quitte la file |
+| `trg_40_pret_apres_insert` | AFTER INSERT `pret` | Réservation honorée, file servie ; disponibilité calculée depuis le prêt |
+| `trg_50_pret_apres_update` | AFTER UPDATE `pret` | Sanction si retard, disponibilité recalculée, file servie |
+| `trg_10_reservation_avant_insert` | BEFORE INSERT | Ordre FIFO, quotas (RM-10), validité du dossier |
 | `trg_10_journal_append_only` | BEFORE U/D `journal_audit` | Refuse toute modification du journal |
 | `trg_40_*_audit` | AFTER I/U/D | Écrit `journal_audit` avec avant / après |
 | `trg_30_*_interdire_suppression` | BEFORE DELETE | Force l'archivage logique |
@@ -391,14 +391,9 @@ Les préfixes numériques garantissent l'ordre d'exécution : PostgreSQL déclen
 
 ### 10.1 Exemplaire
 
-```
-acquisition ─▶ DISPONIBLE ──prêt──▶ EMPRUNTE ──retour──▶ DISPONIBLE
-                   │                    │
-                   │                    └─réservation servie─▶ RESERVE ──non retiré──▶ DISPONIBLE
-                   └─transverses : EN_REPARATION · EN_TRANSFERT · PERDU · RETIRE
-```
+Le statut ne décrit que l'état physique : `DISPONIBLE`, `EN_REPARATION`, `EN_TRANSFERT`, `PERDU` ou `RETIRE`. Un prêt ouvert ou une réservation `PRETE` ne modifie pas cette colonne ; ils rendent la copie non disponible par calcul. Ainsi, ni le prêt ni la réservation ne dupliquent leur état dans `exemplaire`.
 
-`fn_exemplaire_disponible` ignore `EN_REPARATION`, `EN_TRANSFERT`, `PERDU` et `RETIRE`, et vérifie en plus l'absence de prêt ouvert.
+`fn_exemplaire_disponible` exige le statut physique `DISPONIBLE`, l'absence de prêt `EN_COURS` et l'absence de réservation `PRETE` affectée à l'exemplaire.
 
 ### 10.2 Prêt
 
@@ -411,7 +406,7 @@ acquisition ─▶ DISPONIBLE ──prêt──▶ EMPRUNTE ──retour──�
 
 ### 10.3 Réservation
 
-`EN_ATTENTE` → `PRETE` (48 h) → `RETIREE` (devient un prêt) · `EXPIREE` (job horaire) · `ANNULEE` (lecteur ou comptoir). Le rang est renuméroté sans trou à chaque sortie de file.
+`EN_ATTENTE` → `PRETE` (48 h) → `RETIREE` (devient un prêt) · `EXPIREE` (job horaire) · `ANNULEE` (lecteur ou comptoir). La place affichée est calculée à partir des réservations actives, sans mises à jour en cascade lors d'une sortie de file.
 
 ---
 

@@ -205,13 +205,13 @@ Tout le site repose sur cinq objets. Les comprendre, c'est comprendre 80 % du pr
 NOTICE  (l'œuvre)                     EXEMPLAIRE (l'objet physique)
 ────────────────────────              ─────────────────────────────────
 Les Misérables, Hugo, 1862      1 ──▶ EX-0001   rayon A3   DISPONIBLE
-ISBN 978-2-07-040850-4          1 ──▶ EX-0002   rayon A3   EMPRUNTE
+ISBN 978-2-07-040850-4          1 ──▶ EX-0002   rayon A3   DISPONIBLE (prêt en cours)
 genre : Classique               1 ──▶ EX-0003   rayon A3   EN_REPARATION
 ```
 
 ### 5.3 Les trois conséquences directes
 
-1. **La disponibilité n'est jamais saisie à la main.** C'est toujours un calcul : `nombre d'exemplaires dont le statut est DISPONIBLE`. Un compteur modifiable manuellement est un compteur faux.
+1. **La disponibilité n'est jamais saisie à la main.** Elle est calculée depuis l'état physique, les prêts ouverts et les réservations affectées (`fn_exemplaire_disponible`). Un compteur modifiable manuellement est un compteur faux.
 2. **Un prêt porte sur un exemplaire, jamais sur une notice.** « J'ai emprunté *Les Misérables* » signifie en réalité « j'ai emprunté l'exemplaire EX-0002 ».
 3. **Une réservation porte sur une notice.** On ne réserve pas un objet précis mais « le prochain exemplaire de ce titre qui revient ».
 
@@ -219,32 +219,24 @@ genre : Classique               1 ──▶ EX-0003   rayon A3   EN_REPARATION
 
 ## 6. Le cycle de vie des objets
 
-Un statut se change par une **transition autorisée**, jamais par une écriture libre. C'est ce qui empêche les états impossibles (« prêté et disponible à la fois »).
+Le statut de l'exemplaire décrit son **état physique**. Les états de circulation sont conservés dans `pret` et `reservation`, pas recopiés sur l'exemplaire ; la disponibilité est calculée depuis ces sources.
 
 ### 6.1 L'exemplaire
 
 ```
-                   ┌──────────────┐
-   acquisition ───▶│  DISPONIBLE  │◀────────────── retour validé
-                   └──────┬───────┘
-                          │ prêt enregistré
-                          ▼
-                   ┌──────────────┐
-                   │   EMPRUNTE   │──────────────▶ retour
-                   └──────┬───────┘
-                          │ réservation honorée
-                          ▼
-                   ┌──────────────┐
-                   │   RESERVE    │  mis de côté au comptoir, 48 h
-                   └──────┬───────┘
-                          │ non retiré
-                          ▼
-                     (retour en DISPONIBLE)
+État physique : acquisition ──▶ DISPONIBLE
+                                ├──▶ EN_REPARATION
+                                ├──▶ EN_TRANSFERT
+                                ├──▶ PERDU
+                                └──▶ RETIRE
 
-   États transverses : EN_REPARATION · EN_TRANSFERT · PERDU · RETIRE
+État de circulation (stocké séparément) :
+  prêt ouvert ──▶ indisponible jusqu'au retour
+  réservation PRETE ──▶ copie affectée et indisponible pendant 48 h
 ```
 
 **Invariant fondateur :** un exemplaire ne peut être l'objet que d'**au plus un prêt actif** à un instant donné. Cette règle doit être portée par la base (contrainte d'unicité partielle), pas seulement par le code.
+La disponibilité exige le statut physique `DISPONIBLE`, aucun prêt `EN_COURS` et aucune réservation `PRETE` affectée.
 
 ### 6.2 Le prêt
 
@@ -261,7 +253,7 @@ Un statut se change par une **transition autorisée**, jamais par une écriture 
 
 `EN_ATTENTE` → `PRETE` (l'exemplaire attend au comptoir, 48 h) → `RETIREE` (transformée en prêt) · `EXPIREE` (non retirée) · `ANNULEE` (par le lecteur).
 
-L'ordre de la file est garanti par un rang attribué à la création. Le suivant est servi automatiquement au retour de l'ouvrage.
+L'ordre FIFO est calculé par `date_demande`, puis par `id` pour départager les demandes simultanées. La position visible est calculée dans la vue, pas stockée dans chaque réservation.
 
 ### 6.4 L'adhérent
 
@@ -590,7 +582,7 @@ C'est ce qui rend la boucle vertueuse : **plus le bibliothécaire travaille, plu
 | 2. Affichage du dossier | API | `pret` en cours, `sanction`, `parametre` | — |
 | 3. Scan de l'exemplaire | Bibliothécaire | `exemplaire` par `code_barre` | — |
 | 4. Sept contrôles | API | `parametre` (quota, durée), `sanction`, `pret` | — |
-| 5. Création du prêt | API | — | `pret` (1 ligne) + `exemplaire.statut = EMPRUNTE` + `journal_audit` |
+| 5. Création du prêt | API | — | `pret` (1 ligne) + `journal_audit` ; la disponibilité est recalculée depuis le prêt |
 | 6. Échéance | API | `parametre` RM-01 | `pret.date_echeance` |
 
 ### 11.3 Le flux d'un retour
@@ -598,8 +590,8 @@ C'est ce qui rend la boucle vertueuse : **plus le bibliothécaire travaille, plu
 | Étape | Ce qui est lu | Ce qui est écrit |
 | :--- | :--- | :--- |
 | 1. Scan de l'exemplaire | `pret` actif sur cet exemplaire | — |
-| 2. Clôture | — | `pret.date_retour = aujourd'hui`, statut `TERMINE`, `exemplaire.statut = DISPONIBLE` |
-| 3. Réservation en attente ? | `reservation` de la notice, trié par `rang` | La première passe en `PRETE`, `date_expiration = +48 h`, `exemplaire.statut = RESERVE` |
+| 2. Clôture | — | `pret.date_retour = aujourd'hui`, statut `TERMINE` ; la disponibilité est recalculée |
+| 3. Réservation en attente ? | `reservation` de la notice, triée par `date_demande`, puis `id` | La première passe en `PRETE`, `date_expiration = +48 h`, et reçoit l'`exemplaire_id` |
 | 4. Retard constaté ? | `date_echeance` | `sanction` créée (`RM-09`) |
 | 5. Notification | — | `notification` + `journal_audit` |
 
@@ -703,7 +695,7 @@ erDiagram
 | `annee` | `smallint` | `1500 ≤ annee ≤ année+1` | Filtre, statistiques par époque |
 | `langue` | `varchar(5)` | code ISO (`fr`, `en`…) | Filtre |
 | `resume` | `text` | nullable | Affichage fiche + recherche plein texte |
-| `cote` | `varchar(30)` | nullable | Localisation en rayon |
+| `cote` | `varchar(30)` | nullable | Cote de classement du titre |
 | `couverture_url` | `varchar(500)` | nullable | Affichage |
 | `statut` | `enum` | `ACTIVE` / `ARCHIVE` | Archivage logique (`F-CAT-07`) |
 | `cree_le`, `modifie_le` | `timestamptz` | non nuls | Audit |
@@ -715,7 +707,7 @@ erDiagram
 | `id` | `uuid` | clé primaire | — |
 | `code_barre` | `varchar(30)` | **unique**, non nul | Scan au comptoir |
 | `notice_id` | `uuid` | clé étrangère, non nul | Rattachement à l'œuvre |
-| `statut` | `enum` | `DISPONIBLE` / `EMPRUNTE` / `RESERVE` / `EN_REPARATION` / `EN_TRANSFERT` / `PERDU` / `RETIRE` | Machine à états (§6.1) |
+| `statut` | `enum` | `DISPONIBLE` / `EN_REPARATION` / `EN_TRANSFERT` / `PERDU` / `RETIRE` | État physique uniquement ; prêt et réservation sont déduits de leurs tables |
 | `etat` | `enum` | `NEUF` / `BON` / `USE` / `DEGRADE` | État physique, pour le désherbage |
 | `localisation` | `varchar(60)` | nullable | Rayon / étagère (`F-INN-06`) |
 | `date_acquisition` | `date` | nullable | Ancienneté du fonds |
@@ -748,12 +740,12 @@ erDiagram
 | `notice_id` | `uuid` | clé étrangère | On réserve un **titre**, pas un exemplaire |
 | `adherent_id` | `uuid` | clé étrangère | — |
 | `date_demande` | `timestamptz` | non nul | Ordre d'arrivée |
-| `rang` | `smallint` | non nul, recalculé au retour | Position affichable (`F-RES-05`) |
 | `statut` | `enum` | `EN_ATTENTE` / `PRETE` / `RETIREE` / `EXPIREE` / `ANNULEE` | Cycle de vie |
 | `date_expiration` | `timestamptz` | nullable | 48 h après passage en `PRETE` |
 | `exemplaire_id` | `uuid` | clé étrangère, nullable | L'exemplaire mis de côté |
 
 **Contrainte :** une seule réservation active par couple (`notice_id`, `adherent_id`).
+La position affichée (`F-RES-05`) est calculée par classement des réservations actives selon `date_demande`, puis `id`. Elle n'est pas persistée : la sortie d'une réservation ne déclenche pas la réécriture des rangs suivants.
 
 #### `parametre` — les règles du jeu
 
@@ -817,7 +809,7 @@ erDiagram
 | `adherent` — `pret` | 1 → 0..N | Un adhérent sans prêt est normal |
 | `exemplaire` — `pret` | 1 → 0..N *historique* | **Au plus 1 prêt actif à la fois** |
 | `adherent` — `reservation` | 1 → 0..N | Max 3 simultanées (`RM-10`) |
-| `notice` — `reservation` | 1 → 0..N | Ordre FIFO par `rang` |
+| `notice` — `reservation` | 1 → 0..N | Ordre FIFO par `date_demande`, puis `id` |
 | `adherent` — `sanction` | 1 → 0..N | Une seule sanction active à la fois |
 | `utilisateur` — `adherent` | 1 → 0..1 | Le personnel n'est pas nécessairement adhérent |
 | `pret` — `notification` | 1 → 0..N | Alerte J-3, J-1, relances |
@@ -847,7 +839,7 @@ Les trois premières sont les plus difficiles à rattraper plus tard : les oubli
 | `pret(exemplaire_id)` partiel `EN_COURS` | Contrôle d'unicité + disponibilité |
 | `pret(adherent_id, statut)` | Dossier adhérent, quota |
 | `pret(date_echeance)` partiel `EN_COURS` | Liste des retards, alertes |
-| `reservation(notice_id, statut, rang)` | File d'attente |
+| `reservation(notice_id, date_demande, id)` partiel sur `EN_ATTENTE` / `PRETE` | Parcours FIFO sans stocker ni recalculer le rang |
 | Recherche plein texte sur `notice(titre, resume)` | `F-CAT-04`, `NF-PERF-01` |
 
 ### 12.7 Ce qu'on ne stocke pas — et pourquoi
@@ -857,6 +849,8 @@ Les trois premières sont les plus difficiles à rattraper plus tard : les oubli
 | `notice.nombre_disponible` | Deviendrait faux dès le premier prêt non synchronisé. Se calcule. |
 | `pret.statut = 'EN_RETARD'` | Doit être recalculé chaque jour ; une écriture ratée fausse durablement les chiffres. Se calcule. |
 | `adherent.nb_emprunts_en_cours` | Même problème, et le quota doit être vérifié en temps réel. Se compte. |
+| `exemplaire.statut = 'EMPRUNTE'` ou `'RESERVE'` | Duplique les tables `pret` et `reservation`, avec risque de désynchronisation. Le statut de l'exemplaire reste physique ; la disponibilité est calculée. |
+| `reservation.rang` | Dérivable de `date_demande` et `id`. Le calcul évite des mises à jour en cascade à chaque sortie de file. |
 | Date de naissance, photo, adresse postale | Non nécessaires au service : contraire à la minimisation RGPD (`NF-RGPD-01`) |
 | Mot de passe en clair, même « temporairement » | Une fuite de base devient une fuite de comptes |
 
@@ -1049,7 +1043,7 @@ route  →  controller  →   service   →  repository  →  PostgreSQL
 
 1. **Valider ce document** avec l'encadrant, en particulier le §8 (règles de prêt) et le §12 (données).
 2. ✅ **MCD formel et MLD** — fait dans `MCD.md` (17 entités, cardinalités, passage au relationnel).
-3. ✅ **Script PostgreSQL** — fait dans `database/schema.sql` : tables, types, clés étrangères, contraintes du §12.5, index du §12.6, 26 triggers, 8 vues, 19 paramètres.
+3. ✅ **Script PostgreSQL** — fait dans `database/schema.sql` : tables, types, clés étrangères, contraintes du §12.5, index du §12.6, 25 triggers, 8 vues, 19 paramètres.
 4. **Construire le jeu de démonstration** : ~500 notices, ~200 adhérents, 2 ans d'historique de prêts. Sans lui, les statistiques resteront vides en soutenance.
 5. **Créer `.github/copilot-instructions.md`** (§20.1) avant de générer le moindre fichier de code.
 
