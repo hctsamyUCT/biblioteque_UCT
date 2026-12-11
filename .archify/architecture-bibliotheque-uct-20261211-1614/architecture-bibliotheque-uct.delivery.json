@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "f5bcc4e2-77b7-40eb-adfd-2ae7f138eac5",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "D:\\Hub\\biblioteque\\.archify\\architecture-bibliotheque-uct-20261211-1614\\candidate.json",
+  "output": "D:\\Hub\\biblioteque\\.archify\\architecture-bibliotheque-uct-20261211-1614\\architecture-bibliotheque-uct.html",
+  "specification": {
+    "sha256": "c77c21ee8074ee8c6c3dd63f3cd361419d852348b639c261510fdf351f26951e",
+    "bytes": 8374
+  },
+  "artifact": {
+    "sha256": "3586d128301f88b45b285ed2ee3cbbb6ab2afd7c08bb13a46170350a958c0adc",
+    "bytes": 954006
+  }
+}

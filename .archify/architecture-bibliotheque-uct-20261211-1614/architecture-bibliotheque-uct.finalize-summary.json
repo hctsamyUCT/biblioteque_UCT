@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "D:\\Hub\\biblioteque\\.archify\\architecture-bibliotheque-uct-20261211-1614\\candidate.json",
+    "sha256": "c77c21ee8074ee8c6c3dd63f3cd361419d852348b639c261510fdf351f26951e",
+    "bytes": 8374
+  },
+  "artifact": {
+    "path": "D:\\Hub\\biblioteque\\.archify\\architecture-bibliotheque-uct-20261211-1614\\architecture-bibliotheque-uct.html",
+    "sha256": "3586d128301f88b45b285ed2ee3cbbb6ab2afd7c08bb13a46170350a958c0adc",
+    "bytes": 954006
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "D:\\Hub\\biblioteque\\.archify\\architecture-bibliotheque-uct-20261211-1614\\architecture-bibliotheque-uct.finalize.json",
+    "summaryReceipt": "D:\\Hub\\biblioteque\\.archify\\architecture-bibliotheque-uct-20261211-1614\\architecture-bibliotheque-uct.finalize-summary.json",
+    "browserCheckReceipt": "D:\\Hub\\biblioteque\\.archify\\architecture-bibliotheque-uct-20261211-1614\\architecture-bibliotheque-uct.browser-check.json"
+  },
+  "repositoryReferences": {
+    "status": "verified",
+    "revision": "79f312dfb371839015b5c7a44b9556e13cc32027",
+    "count": 21
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.5",
+    "availableVersion": "3.3.5",
+    "releaseNotes": null,
+    "checkedAt": "2026-12-10T20:53:00.750Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 15238,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

@@ -1,0 +1,284 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Architecture cible — Bibliothèque UCT",
+    "output": ".archify/architecture-bibliotheque-uct-20261211-1614/architecture-bibliotheque-uct.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/hctsamyUCT/biblioteque_UCT",
+      "link_mode": "local-only",
+      "revision": "79f312dfb371839015b5c7a44b9556e13cc32027"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "public_readers",
+      "type": "external",
+      "label": "Invité · Lecteur",
+      "sublabel": "Catalogue public · portail",
+      "sources": [
+        {
+          "path": "CAHIER_DES_CHARGES.md",
+          "line": 145,
+          "end_line": 179
+        }
+      ]
+    },
+    {
+      "id": "staff",
+      "type": "external",
+      "label": "Bibliothécaire · Admin",
+      "sublabel": "Comptoir · gestion",
+      "sources": [
+        {
+          "path": "CAHIER_DES_CHARGES.md",
+          "line": 145,
+          "end_line": 179
+        },
+        {
+          "path": "CAHIER_DES_CHARGES.md",
+          "line": 954,
+          "end_line": 960
+        }
+      ]
+    },
+    {
+      "id": "web",
+      "type": "frontend",
+      "label": "Application web",
+      "sublabel": "React · Vite · PWA · Chart.js",
+      "explanation": "Interface cible pour le catalogue, les adhérents, la circulation, les réservations, l'administration et les statistiques; elle n'est pas encore implémentée.",
+      "sources": [
+        {
+          "path": "CAHIER_DES_CHARGES.md",
+          "line": 72,
+          "end_line": 80
+        },
+        {
+          "path": "CAHIER_DES_CHARGES.md",
+          "line": 880,
+          "end_line": 911
+        },
+        {
+          "path": "CAHIER_DES_CHARGES.md",
+          "line": 964,
+          "end_line": 976
+        }
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "API REST",
+      "sublabel": "Express · Zod · RBAC",
+      "explanation": "Architecture cible: les autorisations sont vérifiées côté serveur à chaque requête; masquer un bouton ne constitue pas un contrôle d'accès.",
+      "sources": [
+        {
+          "path": "CAHIER_DES_CHARGES.md",
+          "line": 180,
+          "end_line": 185
+        },
+        {
+          "path": "CAHIER_DES_CHARGES.md",
+          "line": 880,
+          "end_line": 923
+        },
+        {
+          "path": "CAHIER_DES_CHARGES.md",
+          "line": 954,
+          "end_line": 961
+        }
+      ]
+    },
+    {
+      "id": "services",
+      "type": "backend",
+      "label": "Services métier",
+      "sublabel": "RM-01–RM-19 · règles paramétrées",
+      "explanation": "Les règles métier appartiennent aux services, jamais aux composants React ni aux contrôleurs; les refus d'éligibilité gardent leur ordre défini.",
+      "sources": [
+        {
+          "path": "CAHIER_DES_CHARGES.md",
+          "line": 311,
+          "end_line": 348
+        },
+        {
+          "path": "CAHIER_DES_CHARGES.md",
+          "line": 462,
+          "end_line": 491
+        },
+        {
+          "path": "CAHIER_DES_CHARGES.md",
+          "line": 912,
+          "end_line": 923
+        }
+      ]
+    },
+    {
+      "id": "repository",
+      "type": "backend",
+      "label": "Accès aux données",
+      "sublabel": "Repositories · SQL",
+      "explanation": "Couche cible séparant les règles métier des requêtes SQL et des contraintes garanties par PostgreSQL.",
+      "sources": [
+        {
+          "path": "CAHIER_DES_CHARGES.md",
+          "line": 912,
+          "end_line": 923
+        },
+        {
+          "path": "CAHIER_DES_CHARGES.md",
+          "line": 817,
+          "end_line": 844
+        }
+      ]
+    },
+    {
+      "id": "postgres",
+      "type": "database",
+      "label": "PostgreSQL 16",
+      "sublabel": "PostgreSQL 16 · 17 tables",
+      "explanation": "Le schéma SQL du projet est présent. La disponibilité se calcule depuis les prêts actifs; une notice et ses exemplaires restent des objets distincts.",
+      "sources": [
+        {
+          "path": "CAHIER_DES_CHARGES.md",
+          "line": 639,
+          "end_line": 665
+        },
+        {
+          "path": "database/schema.sql",
+          "line": 139,
+          "end_line": 417
+        },
+        {
+          "path": "database/schema.sql",
+          "line": 716,
+          "end_line": 741
+        }
+      ]
+    },
+    {
+      "id": "worker",
+      "type": "backend",
+      "label": "Worker planifié",
+      "sublabel": "node-cron · tâches planifiées",
+      "explanation": "Composant cible non encore livré; les traitements et fonctions SQL correspondants sont décrits dans le cahier et le schéma.",
+      "sources": [
+        {
+          "path": "CAHIER_DES_CHARGES.md",
+          "line": 614,
+          "end_line": 625
+        },
+        {
+          "path": "CAHIER_DES_CHARGES.md",
+          "line": 880,
+          "end_line": 888
+        },
+        {
+          "path": "database/schema.sql",
+          "line": 1175,
+          "end_line": 1258
+        }
+      ]
+    },
+    {
+      "id": "email",
+      "type": "external",
+      "label": "Canal e-mail",
+      "sublabel": "Service à choisir",
+      "tag": "décision ouverte",
+      "explanation": "Les notifications e-mail sont prévues; le cahier des charges ne désigne aucun fournisseur.",
+      "sources": [
+        {
+          "path": "CAHIER_DES_CHARGES.md",
+          "line": 370,
+          "end_line": 390
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "public-readers-to-web",
+      "from": "public_readers",
+      "to": "web",
+      "label": "recherche · portail · réservation"
+    },
+    {
+      "id": "staff-to-web",
+      "from": "staff",
+      "to": "web",
+      "label": "circulation · administration"
+    },
+    {
+      "id": "web-to-api",
+      "from": "web",
+      "to": "api",
+      "label": "HTTPS · JSON"
+    },
+    {
+      "id": "api-to-services",
+      "from": "api",
+      "to": "services",
+      "label": "validation · RBAC"
+    },
+    {
+      "id": "services-to-repository",
+      "from": "services",
+      "to": "repository",
+      "label": "lecture · écriture"
+    },
+    {
+      "id": "repository-to-postgres",
+      "from": "repository",
+      "to": "postgres",
+      "label": "requêtes SQL · transactions"
+    },
+    {
+      "id": "worker-to-postgres",
+      "from": "worker",
+      "to": "postgres",
+      "label": "alertes · expirations · agrégats · anonymisation"
+    },
+    {
+      "id": "worker-to-email",
+      "from": "worker",
+      "to": "email",
+      "label": "alertes et relances"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Règles de données à préserver",
+      "items": [
+        "Notice ≠ exemplaire; le prêt concerne un exemplaire et la réservation une notice.",
+        "Disponibilité calculée, jamais stockée dans un compteur; au plus un prêt actif par exemplaire.",
+        "Archivage logique uniquement; les durées, quotas et sanctions viennent de parametre."
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Références UI · UX · base de données",
+      "items": [
+        "UI: shadcn/ui est déjà cloné; installer les composants utiles un par un quand apps/web existera, pas le monorepo.",
+        "UX: pas de dépôt dédié dans references/; NF-ERG-01 à NF-ERG-09 du cahier font foi (responsive, clavier, RGAA AA, thèmes).",
+        "Base: database/schema.sql est le schéma du projet; library-manager-app reste une inspiration et son compteur de stock est à éviter."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "État du projet",
+      "items": [
+        "MCD/MLD et schéma PostgreSQL sont livrés; l'application et le jeu de démonstration restent à construire.",
+        "L'architecture React/API/worker est une cible, pas une application déjà déployée.",
+        "Le fournisseur e-mail n'est pas précisé; choisir une option avant l'implémentation des notifications."
+      ]
+    }
+  ]
+}
