@@ -1,346 +1,515 @@
-# Guide pour expliquer la base de données
+# Comprendre la base de données de la bibliothèque
 
-Ce guide présente le rôle des tables et de leurs colonnes dans le site et dans PostgreSQL. Il donne aussi des exemples pour expliquer les choix d'architecture à l'oral.
+Ce guide raconte **ce que la base enregistre réellement quand une personne utilise le site** :
+qui se connecte, comment un livre entre au catalogue, ce qui se passe au prêt et au retour, et à
+quoi servent les 17 tables. Chaque colonne est expliquée avec un exemple et sa raison d'exister.
 
-**Références :** [`CAHIER_DES_CHARGES.md`](CAHIER_DES_CHARGES.md) §12 (besoins et règles), [`MCD.md`](MCD.md) (relations et décisions de conception), [`database/schema.sql`](database/schema.sql) (implémentation PostgreSQL). Le dépôt d'inspiration est présenté dans [`references/README.md`](references/README.md) ; il inspire le projet mais ne remplace pas son cahier des charges.
+Les données d'exemple (noms, cartes, codes-barres, dates) sont fictives. Les règles officielles
+viennent du [`CAHIER_DES_CHARGES.md`](CAHIER_DES_CHARGES.md), en particulier les sections 4, 7,
+8, 9, 11 et 12. Le modèle relationnel est détaillé dans [`MCD.md`](MCD.md) et son état
+implémenté est dans [`database/schema.sql`](database/schema.sql). Si un exemple ou le schéma
+technique contredit le cahier des charges, **le cahier des charges fait foi**.
 
-## 1. L'idée à retenir
+## 1. Les mots à connaître avant de lire les tables
 
-Une **notice** décrit une œuvre et un **exemplaire** décrit une copie physique. Une notice peut donc avoir plusieurs exemplaires. Un prêt concerne toujours une copie physique ; une réservation concerne le titre. Cette séparation permet, par exemple, de prêter une des trois copies d'un livre sans déclarer les deux autres empruntées.
+- **Compte (`utilisateur`)** : identifiants qui permettent de se connecter et rôle d'accès.
+- **Adhérent (`adherent`)** : dossier qui autorise une personne à emprunter. Un compte du
+  personnel n'a pas besoin d'être un adhérent.
+- **Notice (`notice`)** : fiche descriptive d'un titre, par exemple *Les Misérables*.
+- **Exemplaire (`exemplaire`)** : une copie physique de ce titre, avec son propre code-barres.
+- **Prêt (`pret`)** : l'historique d'une copie confiée à un adhérent.
+- **Réservation (`reservation`)** : une demande sur un titre, pas sur une copie précise.
 
-Dans le site, les écrans demandent et affichent les données. L'API vérifie les droits d'accès (RBAC) et les règles métier. PostgreSQL conserve les données, garantit les relations et contraintes, et calcule les informations dérivées via les fonctions et les vues. Une action de prêt ne doit pas être autorisée uniquement par l'interface : le serveur doit aussi la vérifier (`F-CIR-02`, `NF-SEC-02`).
+Une ligne de table décrit donc un fait différent. Par exemple, trois copies de *Les Misérables*
+correspondent à **une notice et trois exemplaires**. Si l'une est empruntée, seule sa copie est
+concernée ; les deux autres peuvent rester disponibles.
 
 ```mermaid
 erDiagram
-    UTILISATEUR ||--o| ADHERENT : "compte associé"
-    NOTICE ||--o{ EXEMPLAIRE : "décrit"
-    NOTICE ||--o{ NOTICE_AUTEUR : "auteur"
-    AUTEUR ||--o{ NOTICE_AUTEUR : "écrit"
-    NOTICE ||--o{ NOTICE_GENRE : "classé"
-    GENRE ||--o{ NOTICE_GENRE : "regroupe"
-    EXEMPLAIRE ||--o{ PRET : "historique des prêts"
+    UTILISATEUR ||--o| ADHERENT : "compte lecteur facultatif"
+    NOTICE ||--o{ EXEMPLAIRE : "décrit les copies"
+    NOTICE ||--o{ NOTICE_AUTEUR : "a"
+    AUTEUR ||--o{ NOTICE_AUTEUR : "signe"
+    NOTICE ||--o{ NOTICE_GENRE : "est classée"
+    GENRE ||--o{ NOTICE_GENRE : "classe"
     ADHERENT ||--o{ PRET : "emprunte"
-    NOTICE ||--o{ RESERVATION : "titre réservé"
+    EXEMPLAIRE ||--o{ PRET : "est prêté au fil du temps"
     ADHERENT ||--o{ RESERVATION : "demande"
-    ADHERENT ||--o{ SANCTION : "sanctionné"
+    NOTICE ||--o{ RESERVATION : "est réservée"
+    ADHERENT ||--o{ SANCTION : "peut recevoir"
     ADHERENT ||--o{ NOTIFICATION : "reçoit"
-    NOTICE ||--o{ SUGGESTION_ACQUISITION : "suggérée"
+    PRET ||--o{ NOTIFICATION : "peut déclencher"
+    NOTICE ||--o{ SUGGESTION_ACQUISITION : "peut faire l'objet"
 ```
 
-Les 17 tables se répartissent en trois groupes :
+### Ce qui est saisi, calculé ou généré
 
-| Groupe | Tables | Fonction |
+| Origine | Exemples | Qui s'en occupe ? |
 |---|---|---|
-| Catalogue | `notice`, `exemplaire`, `auteur`, `genre`, `notice_auteur`, `notice_genre` | Décrire les livres, leurs copies, leurs auteurs et leurs thèmes |
-| Comptes et circulation | `utilisateur`, `adherent`, `pret`, `reservation`, `sanction`, `notification` | Gérer les personnes et les opérations du quotidien |
-| Réglages et pilotage | `parametre`, `journal_audit`, `stat_jour`, `jour_fermeture`, `suggestion_acquisition` | Régler les règles, garder une trace et produire des indicateurs |
+| Saisi à l'écran ou importé | Nom, titre, rayon, motif | Bibliothécaire, administrateur ou processus d'import |
+| Calculé à partir d'autres lignes | Copies disponibles, quota restant, retard, rang dans la file | L'API et les vues/fonctions PostgreSQL |
+| Généré automatiquement | UUID, date de création, date d'envoi locale | PostgreSQL |
+| Conservé comme historique | Prêt, retour, notification, action d'administration | Le système ; on archive ou anonymise au lieu d'effacer l'historique |
 
-**Vocabulaire :** PK = clé primaire, l'identifiant unique d'une ligne ; FK = clé étrangère, le lien vers une autre table ; `NULL` = valeur absente lorsqu'elle n'est pas encore connue ou qu'elle ne s'applique pas.
+La disponibilité **n'est pas un nombre que quelqu'un met à jour à la main**. Elle se déduit de
+l'état physique de l'exemplaire, des prêts actifs et des réservations qui lui sont affectées
+(voir le vocabulaire du §5.1 et la règle `RM-18`).
 
-## 2. Tables et colonnes
+## 2. Un exemple complet : de la première visite au retour
 
-### `utilisateur` — comptes qui se connectent
+Prenons une étudiante fictive, Lina Martin, qui emprunte *Les Misérables*. Le scénario illustre
+les tables et les relations ; les dates et identifiants ne sont pas des données réelles.
 
-Le site l'utilise pour l'authentification et les rôles. Un bibliothécaire peut avoir un compte sans dossier d'emprunt. Un lecteur qui se connecte a un compte relié à son dossier dans `adherent`.
+### Étape A — la bibliothèque prépare le catalogue
 
-| Colonne | Rôle | Exemple |
-|---|---|---|
-| `id` (PK, uuid) | Identifiant technique du compte | `6a2…` |
-| `email` | Identifiant de connexion, unique sans tenir compte de la casse | `sam@example.fr` |
-| `mot_de_passe_hash` | Empreinte Argon2id ; jamais le mot de passe lui-même | `$argon2id$…` |
-| `role` | Permissions générales dans l'application | `BIBLIOTHECAIRE` |
-| `statut` | Autorise ou bloque le compte | `ACTIF` |
-| `mfa_actif` | Indique si l'authentification multifacteur est activée | `true` |
-| `derniere_connexion` | Dernière connexion connue ; peut être vide | `2026-12-10 09:00+01` |
-| `cree_le` | Date de création technique | `2026-09-01 10:00+02` |
-| `modifie_le` | Date de dernière modification | `2026-12-10 09:00+01` |
+1. Une bibliothécaire crée **une ligne `notice`** pour *Les Misérables* : titre, ISBN, éditeur,
+   année, résumé, langue et cote.
+2. Le système recherche Victor Hugo dans `auteur`. S'il n'existe pas, il le crée. La relation
+   entre l'auteur et le titre va dans `notice_auteur`. Le genre « Roman » va dans `genre`, et
+   l'association du titre à ce genre dans `notice_genre`.
+3. La bibliothécaire reçoit trois copies. Elle crée **trois lignes `exemplaire`**, avec les codes
+   `EX-0001`, `EX-0002` et `EX-0003`, chacune reliée à la même notice. Chaque copie peut avoir son
+   propre état et son propre rayon.
+4. Le catalogue peut maintenant afficher le titre et calculer combien de ces copies sont
+   prêtable à cet instant.
 
-### `adherent` — dossier qui porte les droits d'emprunt
+### Étape B — l'adhérente est inscrite et se connecte
 
-L'adhérent est une personne inscrite, pas nécessairement un compte connecté. Son type détermine les quotas et durées lus dans `parametre`. Les prêts et réservations se rattachent à cette table.
+1. Le personnel inscrit Lina dans `adherent` : identité, type `ETUDIANT`, carte, coordonnées et
+   dates de validité. Cette ligne constitue son **dossier de prêt** (`F-ADH-01`).
+2. Si Lina doit utiliser le portail, un compte `utilisateur` peut être associé au dossier par
+   `adherent.utilisateur_id`. Le dossier et le compte restent deux objets distincts : l'un porte
+   les droits d'emprunt, l'autre l'accès au site.
+3. À la connexion, le site vérifie `utilisateur.email`, le mot de passe fourni contre
+   `mot_de_passe_hash`, le rôle et le statut du compte. Il actualise ensuite
+   `derniere_connexion`. Le mot de passe lui-même n'est jamais enregistré.
 
-| Colonne | Rôle | Exemple |
-|---|---|---|
-| `id` (PK, uuid) | Identifiant technique du dossier | `d81…` |
-| `numero_carte` | Numéro unique scanné au comptoir | `C-2026-0142` |
-| `nom`, `prenom` | Identité affichée par le personnel | `Houchat`, `Samy` |
-| `type` | Catégorie qui détermine les règles de prêt | `ETUDIANT` |
-| `email` | Adresse de contact pour les notifications | `samy@example.fr` |
-| `telephone` | Numéro facultatif pour les relances prévues | `0600000000` |
-| `filiere` | Filière facultative, utile aux statistiques | `Science des données` |
-| `date_inscription` | Début de l'adhésion | `2026-09-01` |
-| `date_validite` | Fin des droits d'adhésion | `2027-08-31` |
-| `statut` | État administratif du dossier | `ACTIF` |
-| `utilisateur_id` (FK, unique, nullable) | Compte de connexion lié, s'il existe | UUID du compte |
-| `anonymise_le` | Date de l'anonymisation RGPD, si elle a eu lieu | `NULL` |
-| `cree_le` | Date de création technique | `2026-09-01 10:00+02` |
-| `modifie_le` | Date de dernière modification | `2026-12-10 09:00+01` |
+**Important :** le cahier spécifie l'inscription d'un adhérent par le personnel et les comptes
+du personnel gérés par l'administrateur. Il ne définit pas précisément un formulaire de
+création libre de compte lecteur ni la procédure d'activation du compte. Le lien
+`utilisateur_id` permet le compte lecteur associé, mais les modalités d'activation doivent être
+arrêtées lors de la conception de l'authentification ; il ne faut pas les inventer à partir des
+seules tables (`F-ADH-01`, `F-ADM-01`, `F-LEC-07`).
 
-Le quota et le nombre de prêts en cours ne sont pas des colonnes : ils sont lus/calculés pour éviter qu'un compteur devienne faux (`RM-04` à `RM-06`).
+### Étape C — le prêt au comptoir
 
-### `notice` — description d'un titre
+1. La bibliothécaire scanne la carte de Lina : le site retrouve `adherent` par `numero_carte`.
+2. Avant de créer quoi que ce soit, l'API lit son statut, sa validité, ses sanctions, ses prêts
+   ouverts et les règles de `parametre`. Elle vérifie aussi l'exemplaire scanné. Les contrôles
+   d'éligibilité se font dans l'ordre défini au §7.3 du cahier.
+3. Si Lina est éligible et si `EX-0002` peut être prêté, le système crée **une ligne `pret`** :
+   qui emprunte, quelle copie, la date du prêt, l'échéance calculée et le compte de l'agent.
+4. Un enregistrement `journal_audit` garde la trace de l'opération. Le nombre de prêts actifs de
+   Lina et la disponibilité du titre sont recalculés à partir des lignes existantes : aucun
+   compteur n'est décrémenté.
+5. Si le prêt déclenche un message (par exemple un reçu), le suivi de ce message appartient à
+   `notification`.
 
-Elle alimente le catalogue public et les recherches. Elle ne contient pas le nombre de copies disponibles : ce nombre est calculé à partir des exemplaires et des prêts.
+La durée et le quota de Lina viennent de `parametre` selon son type. Le cahier donne par défaut
+14 jours et un quota de 3 prêts simultanés pour une étudiante (`RM-01`, `RM-04`). Le calcul
+effectif de la date tient compte du calendrier d'ouverture (`RM-13`) ; le personnel ne saisit pas
+un statut « en retard » et ne décide pas lui-même de la durée.
 
-| Colonne | Rôle | Exemple |
-|---|---|---|
-| `id` (PK, uuid) | Identifiant de la notice | `n12…` |
-| `isbn` | ISBN facultatif, unique et validé s'il est fourni | `9782070408504` |
-| `titre` | Titre recherché et affiché | `Les Misérables` |
-| `sous_titre` | Précision facultative du titre | `Tome I` |
-| `editeur` | Maison d'édition | `Gallimard` |
-| `annee` | Année de publication | `1862` |
-| `langue` | Langue du document | `fr` |
-| `resume` | Résumé affichable et indexé pour la recherche | `Jean Valjean…` |
-| `cote` | Référence de classement/catalogue si utilisée | `843 HUG` |
-| `couverture_url` | URL facultative de la couverture | `https://…` |
-| `statut` | Archivage logique de la notice | `ACTIVE` |
-| `recherche` | Vecteur plein texte calculé pour la recherche rapide | Généré par trigger |
-| `cree_le` | Date de création | `2026-09-01 10:00+02` |
-| `modifie_le` | Date de dernière modification | `2026-12-10 09:00+01` |
+### Étape D — retour, réservation ou retard
 
-### `exemplaire` — copie physique d'une notice
+1. Au retour, le personnel scanne seulement `EX-0002`. Le système retrouve son prêt `EN_COURS`,
+   remplit `date_retour`, puis passe le prêt à `TERMINE`.
+2. Si quelqu'un attend ce titre, la première réservation de la file est reliée à cet exemplaire,
+   passe à `PRETE` et reçoit une date limite de retrait. La notification correspondante est
+   tracée.
+3. S'il n'y a pas de réservation, la copie redevient prêtable parce qu'aucun prêt actif ne la
+   concerne, à condition que son état physique soit `DISPONIBLE`.
+4. Si le retour est tardif, le retard est déduit de `date_echeance` et `date_retour`. Une
+   suspension peut être inscrite dans `sanction`, selon `parametre` et `RM-09`.
+5. Les statistiques agrégées sont actualisées dans `stat_jour`. Un administrateur peut consulter
+   la décision et son auteur dans `journal_audit`.
 
-Chaque copie possède son propre code-barres et peut être située ou dans un état différent. La colonne `statut` décrit uniquement l'état physique. Un prêt ouvert ou une réservation ne change pas cette colonne : la disponibilité est calculée (`RM-02`, `RM-18`).
-
-| Colonne | Rôle | Exemple |
-|---|---|---|
-| `id` (PK, uuid) | Identifiant technique de la copie | `e50…` |
-| `code_barre` | Code unique scanné pour le prêt ou le retour | `EX-0002` |
-| `notice_id` (FK) | Titre décrit par cette copie | UUID de la notice |
-| `statut` | État physique : `DISPONIBLE`, `EN_REPARATION`, `EN_TRANSFERT`, `PERDU` ou `RETIRE` | `DISPONIBLE` |
-| `etat` | Usure matérielle, distincte du statut de circulation | `BON` |
-| `localisation` | Rayon ou étagère de cette copie | `A3-02` |
-| `date_acquisition` | Date d'entrée au fonds | `2026-09-01` |
-| `prix` | Valeur de remplacement facultative | `18.50` |
-| `cree_le` | Date de création de la ligne | `2026-09-01 10:00+02` |
-| `modifie_le` | Date de dernière modification | `2026-12-10 09:00+01` |
-
-### `auteur` — référentiel des auteurs
-
-Évite de recopier le même auteur dans chaque notice. La recherche d'un auteur peut alors retrouver plusieurs titres.
-
-| Colonne | Rôle | Exemple |
-|---|---|---|
-| `id` (PK, uuid) | Identifiant de l'auteur | `a91…` |
-| `nom` | Nom de famille, utilisé avec le prénom pour éviter les doublons | `Hugo` |
-| `prenom` | Prénom facultatif | `Victor` |
-| `nationalite` | Nationalité facultative | `Française` |
-| `cree_le` | Date d'ajout au référentiel | `2026-09-01 10:00+02` |
-
-### `genre` — référentiel des thèmes
-
-| Colonne | Rôle | Exemple |
-|---|---|---|
-| `id` (PK, uuid) | Identifiant du genre | `g33…` |
-| `libelle` | Nom unique affiché et filtrable | `Roman historique` |
-| `code_dewey` | Classement Dewey facultatif | `843` |
-| `cree_le` | Date d'ajout du genre | `2026-09-01 10:00+02` |
-
-### `notice_auteur` — association entre notices et auteurs
-
-Une notice peut avoir plusieurs auteurs et un auteur peut signer plusieurs notices. Cette table résout la relation plusieurs-à-plusieurs.
-
-| Colonne | Rôle | Exemple |
-|---|---|---|
-| `notice_id` (PK/FK) | Notice concernée | UUID de *Les Misérables* |
-| `auteur_id` (PK/FK) | Auteur associé | UUID de Victor Hugo |
-| `ordre` | Ordre d'affichage des auteurs, à partir de 1 | `1` |
-
-### `notice_genre` — association entre notices et genres
-
-| Colonne | Rôle | Exemple |
-|---|---|---|
-| `notice_id` (PK/FK) | Notice classée | UUID du titre |
-| `genre_id` (PK/FK) | Genre associé | UUID de `Roman historique` |
-
-La paire est la clé primaire : le même genre ne peut pas être associé deux fois à la même notice.
-
-### `pret` — historique des emprunts
-
-Cette table répond à « qui a emprunté quelle copie, quand et jusqu'à quand ? ». Un index partiel garantit qu'une copie ne possède pas deux prêts `EN_COURS`. Le retard est calculé depuis l'échéance, jamais enregistré comme statut (`RM-09`).
-
-| Colonne | Rôle | Exemple |
-|---|---|---|
-| `id` (PK, uuid) | Identifiant du prêt | `p77…` |
-| `exemplaire_id` (FK) | Copie physique prêtée | UUID de `EX-0002` |
-| `adherent_id` (FK) | Lecteur emprunteur | UUID du dossier |
-| `date_pret` | Date de départ | `2026-12-01` |
-| `date_echeance` | Date limite calculée selon le type et les règles | `2026-12-22` |
-| `date_retour` | Date du retour ; vide tant que le prêt est ouvert | `NULL` |
-| `nb_prolongations` | Nombre de prolongations déjà accordées | `0` |
-| `agent_id` (FK, nullable) | Compte du personnel qui a enregistré l'opération | UUID du bibliothécaire |
-| `statut` | `EN_COURS`, `TERMINE` ou `PERDU` ; pas de `EN_RETARD` | `EN_COURS` |
-| `notes` | Commentaire facultatif utile au suivi | `Retour au comptoir` |
-| `cree_le` | Horodatage de création | `2026-12-01 14:10+01` |
-| `modifie_le` | Horodatage de la dernière modification | `2026-12-01 14:10+01` |
-
-### `reservation` — demandes d'un titre
-
-Le lecteur réserve une notice, puis le système affecte une copie quand elle est libre. Les réservations actives sont servies en FIFO selon `date_demande`, puis `id`.
-
-| Colonne | Rôle | Exemple |
-|---|---|---|
-| `id` (PK, uuid) | Identifiant de la réservation | `r24…` |
-| `notice_id` (FK) | Titre demandé | UUID de *Les Misérables* |
-| `adherent_id` (FK) | Lecteur qui attend | UUID du dossier |
-| `date_demande` | Horodatage qui détermine l'ordre FIFO | `2026-12-02 09:15+01` |
-| `statut` | Étape : `EN_ATTENTE`, `PRETE`, `RETIREE`, `EXPIREE` ou `ANNULEE` | `EN_ATTENTE` |
-| `date_expiration` | Fin du délai de retrait après mise à disposition | `2026-12-04 09:15+01` |
-| `exemplaire_id` (FK, nullable) | Copie mise de côté lorsque la réservation est `PRETE` | UUID de `EX-0002` |
-| `cree_le` | Date de création technique | `2026-12-02 09:15+01` |
-| `modifie_le` | Date de dernière modification | `2026-12-02 09:15+01` |
-
-`rang` a été retiré : c'était une valeur recalculée et réécrite en cascade à chaque sortie de file. Le rang visible est calculé par la vue `vue_file_attente`.
-
-### `sanction` — suspensions et décisions liées à un incident
-
-La durée est issue des paramètres, par exemple `RM-09` (un jour par jour de retard, plafonné). La table garde la raison et la période de suspension.
-
-| Colonne | Rôle | Exemple |
-|---|---|---|
-| `id` (PK, uuid) | Identifiant de la sanction | `s02…` |
-| `adherent_id` (FK) | Dossier concerné | UUID de l'adhérent |
-| `pret_id` (FK, nullable) | Prêt à l'origine de la sanction, s'il y en a un | UUID du prêt |
-| `type` | Origine : retard, abus, perte ou autre | `RETARD` |
-| `motif` | Explication affichable | `Retard de 3 jours` |
-| `date_debut` | Début d'application | `2026-12-10` |
-| `date_fin` | Fin calculée ou décidée | `2026-12-13` |
-| `levee_par` (FK, nullable) | Compte de l'administrateur qui a levé la sanction | UUID de l'admin |
-| `cree_le` | Date de création de la sanction | `2026-12-10 08:00+01` |
-
-### `notification` — historique des messages
-
-Elle trace les notifications envoyées ou à envoyer et évite les doublons d'alertes quotidiennes (`RM-19`).
-
-| Colonne | Rôle | Exemple |
-|---|---|---|
-| `id` (PK, uuid) | Identifiant de notification | `m72…` |
-| `adherent_id` (FK) | Destinataire | UUID du dossier |
-| `pret_id` (FK, nullable) | Prêt déclencheur, s'il y en a un | UUID du prêt |
-| `reservation_id` (FK, nullable) | Réservation concernée, s'il y en a une | UUID de la réservation |
-| `type` | Événement : alerte d'échéance, réservation disponible, etc. | `ALERTE_J1` |
-| `canal` | Moyen d'envoi | `EMAIL` |
-| `statut_envoi` | Suivi technique de l'envoi | `ENVOYE` |
-| `date_envoi` | Horodatage de mise en file ou d'envoi | `2026-12-21 08:00+01` |
-| `jour_envoi` | Jour calculé dans le fuseau Europe/Paris pour l'anti-doublon | `2026-12-21` |
-| `contenu` | Copie du texte envoyé, facultative | `Votre prêt arrive à échéance…` |
-| `cree_le` | Horodatage de création | `2026-12-21 08:00+01` |
-
-### `parametre` — règles modifiables sans redéploiement
-
-| Colonne | Rôle | Exemple |
-|---|---|---|
-| `cle` (PK) | Nom stable du réglage | `duree_pret_etudiant` |
-| `valeur` | Valeur conservée en texte puis convertie selon le type | `21` |
-| `type` | Manière d'interpréter la valeur | `DUREE_JOURS` |
-| `description` | Explication présentée à l'administrateur | `Durée d'un prêt étudiant` |
-| `modifie_par` (FK, nullable) | Administrateur ayant modifié le réglage | UUID du compte |
-| `modifie_le` | Date de dernière modification | `2026-12-01 10:00+01` |
-
-Les durées, quotas et délais ne sont pas dispersés dans les tables ou codés en dur : les fonctions les lisent ici (`F-ADM-03`, `RM-01` à `RM-19`).
-
-### `journal_audit` — journal append-only
-
-Cette table permet à l'administration de savoir qui a fait quoi, sur quelle donnée et à quel moment. Elle est en ajout seulement : les entrées ne sont pas modifiées ni supprimées.
-
-| Colonne | Rôle | Exemple |
-|---|---|---|
-| `id` (PK, bigserial) | Numéro chronologique du journal | `1042` |
-| `acteur_id` (FK, nullable) | Compte ayant réalisé l'action ; vide pour une tâche système | UUID du compte |
-| `action` | Opération effectuée | `CREATION_PRET` |
-| `entite` | Type d'objet concerné | `pret` |
-| `entite_id` | Identifiant de l'objet concerné, si disponible | UUID du prêt |
-| `valeur_avant` | État avant modification, en JSON | `NULL` |
-| `valeur_apres` | État après modification, en JSON | `{"statut":"EN_COURS"}` |
-| `ip` | Adresse réseau d'origine, si disponible | `192.0.2.10` |
-| `horodatage` | Date de l'événement | `2026-12-01 14:10+01` |
-
-### `stat_jour` — agrégats pour le tableau de bord
-
-Le tableau de bord lit ces totaux journaliers au lieu de recalculer tous les prêts historiques pour chaque affichage. C'est une table d'agrégats délibérée pour les KPI (`§13`, `NF-PERF-01`).
-
-| Colonne | Rôle | Exemple |
-|---|---|---|
-| `jour` (PK) | Jour auquel se rapporte l'agrégat | `2026-12-10` |
-| `nb_prets` | Prêts enregistrés ce jour-là | `42` |
-| `nb_retours` | Retours enregistrés ce jour-là | `35` |
-| `nb_retards` | Prêts en retard à la fin de ce jour (stock) | `8` |
-| `nb_adherents_actifs` | Adhérents actifs comptés ce jour-là | `1200` |
-| `nb_reservations` | Réservations comptées ce jour-là | `14` |
-| `maj_le` | Dernière actualisation des statistiques | `2026-12-11 02:00+01` |
-
-### `jour_fermeture` — calendrier des jours fermés
-
-La fonction de calcul des échéances l'utilise pour ne pas fixer un retour un jour de fermeture (`RM-13`).
-
-| Colonne | Rôle | Exemple |
-|---|---|---|
-| `jour` (PK) | Date de fermeture | `2027-01-01` |
-| `libelle` | Motif lisible | `Jour de l'An` |
-
-### `suggestion_acquisition` — propositions d'achat
-
-Le système peut proposer un achat lorsqu'un titre est très demandé et qu'aucune copie n'est disponible (`F-INN-03`).
-
-| Colonne | Rôle | Exemple |
-|---|---|---|
-| `id` (PK, uuid) | Identifiant de la suggestion | `ac4…` |
-| `notice_id` (FK) | Titre concerné | UUID de la notice |
-| `motif` | Raison de la proposition | `Demande supérieure au fonds disponible` |
-| `nb_reservations` | Nombre observé lors de la création de la suggestion | `4` |
-| `statut` | Suivi du traitement | `NOUVELLE` |
-| `traite_par` (FK, nullable) | Compte ayant traité la proposition | UUID du bibliothécaire |
-| `traite_le` | Date de traitement ; vide tant qu'elle est ouverte | `NULL` |
-| `cree_le` | Date de création de la suggestion | `2026-12-10 02:00+01` |
-
-## 3. Exemples simples à présenter
-
-### Pourquoi séparer `notice` et `exemplaire` ?
-
-La notice `Les Misérables` possède les exemplaires `EX-0001`, `EX-0002` et `EX-0003`. Si `EX-0002` est prêté, une ligne `pret` ouverte pointe vers cet exemplaire. Les deux autres copies restent indépendantes. Le site peut consulter `vue_notice_disponibilite` pour afficher le nombre de copies disponibles.
-
-```sql
-SELECT titre, nb_exemplaires, nb_disponibles, nb_empruntes
-FROM vue_notice_disponibilite
-WHERE isbn = '9782070408504';
+```text
+AVANT : notice Les Misérables → exemplaire EX-0002 → prêt EN_COURS → Lina
+RETOUR : même ligne pret mise à jour → date_retour renseignée, statut TERMINE
+APRÈS : soit EX-0002 est prêtable, soit il est affecté à la réservation suivante
 ```
 
-### Pourquoi la disponibilité n'est-elle pas un compteur ?
+## 3. Comprendre les colonnes d'identification et de catalogue
 
-Une copie est prêtable si son état physique est `DISPONIBLE`, si aucun prêt `EN_COURS` ne la concerne et si aucune réservation `PRETE` ne lui est affectée. PostgreSQL évalue ces faits dans `fn_exemplaire_disponible`. Une écriture ratée ne peut donc pas laisser un compteur permanent à une mauvaise valeur.
+Dans les tableaux, **PK** signifie clé primaire (identifie une ligne), **FK** clé étrangère
+(pointe vers une ligne liée) et **nullable** signifie que la valeur peut être vide. Les valeurs
+comme `UUID notice` représentent un identifiant généré, pas un texte que l'employé doit saisir.
 
-### Comment le site affiche-t-il le rang de réservation ?
+### `utilisateur` — le compte qui ouvre une session
 
-Le rang est calculé par `vue_file_attente` à partir de `date_demande`, puis de l'identifiant pour départager les demandes ayant la même date. Quand la première réservation est retirée ou expirée, les autres rangs se recalculent à la lecture : il n'y a pas de mises à jour en cascade en base.
+Un membre du personnel a un compte sans être nécessairement adhérent. Une lectrice qui utilise
+le portail a un compte pouvant être relié à son dossier.
 
-## 4. Choix de performance et colonnes conservées
-
-- **Moins de données dupliquées :** `reservation.rang` a été retiré. Il était dérivable de l'ordre des demandes et nécessitait des écritures en chaîne à chaque sortie de file.
-- **Un état par source de vérité :** les valeurs d'état `EMPRUNTE` et `RESERVE` ont été retirées de l'énumération du statut d'exemplaire. Le prêt est dans `pret`, la réservation dans `reservation`, l'état physique reste dans `exemplaire`.
-- **Index ciblés :** ISBN, code-barres, prêts actifs, échéances et file FIFO disposent d'index adaptés. L'index partiel des réservations par exemplaire accélère la vérification des copies mises de côté.
-- **Recherche catalogue :** `notice.recherche` est un vecteur plein texte maintenu par trigger. Il évite de parcourir chaque résumé caractère par caractère.
-- **Tableau de bord :** `stat_jour` est un agrégat pré-calculé, conservé parce qu'il réduit le coût des KPI. Contrairement à un compteur de disponibilité, il représente une photographie datée et peut être recalculé.
-- **Historique :** prêts, notifications et journal ne sont pas supprimés pour économiser quelques lignes ; ils sont nécessaires à l'historique, à l'audit et aux statistiques.
-- **RGPD :** seules les données utiles sont prévues ; l'anonymisation d'un adhérent conserve l'historique sans conserver son identité (`NF-RGPD-01`).
-
-Les index sont choisis selon les recherches fréquentes et les contraintes d'unicité. Un index accélère certaines lectures, mais consomme de l'espace et ajoute du travail aux écritures ; il ne faut donc pas en ajouter « partout ».
-
-| Tables | Index ou contrainte d'accès | Ce que cela accélère ou garantit |
+| Colonne | Exemple | Pourquoi elle existe |
 |---|---|---|
-| `utilisateur` | Unicité sur `lower(email)` | Connexion sans doublons d'adresse selon la casse |
-| `adherent` | Carte unique, email normalisé unique, index `(nom, prenom)` | Scan carte et recherche au comptoir |
-| `notice` | ISBN unique partiel, titre normalisé, GIN sur `recherche` | Anti-doublon et recherche catalogue plein texte (`F-CAT-04`) |
-| `auteur`, `genre` | Identité d'auteur et libellé de genre uniques | Évite les doublons de référentiels |
-| `notice_auteur`, `notice_genre` | PK composite + index inversé sur l'autre clé | Naviguer de la notice vers son auteur/genre, et inversement |
-| `exemplaire` | Code-barres unique, index sur `notice_id` | Scan au comptoir et liste des copies d'un titre |
-| `pret` | Unicité partielle du prêt actif par copie, `(adherent_id, statut)`, échéance active | Éligibilité, quota, retards et alertes (`F-CIR-02`) |
-| `reservation` | Unicité des demandes actives, FIFO par notice/date/id, index des exemplaires `PRETE` | File d'attente et détection rapide d'une copie mise de côté |
-| `sanction`, `notification` | Adhérent/date de fin ; anti-doublon de notification par prêt/type/jour | Dossier d'adhérent, suspensions et alertes idempotentes (`RM-19`) |
-| `journal_audit` | Entité/horodatage et acteur/horodatage | Consultation de l'historique |
-| `suggestion_acquisition` | Statut/date de création | Liste des propositions à traiter |
-| `parametre`, `stat_jour`, `jour_fermeture` | Clés primaires (`cle`, `jour`) | Lecture directe d'un paramètre, d'un jour agrégé ou d'une fermeture |
+| `id` (PK) | UUID généré | Identifie le compte dans les FK et les journaux. |
+| `email` | `lina@example.invalid` | Identifiant de connexion ; unique sans distinguer majuscules/minuscules. |
+| `mot_de_passe_hash` | Empreinte Argon2id | Permet de vérifier le mot de passe sans conserver le secret en clair. |
+| `role` | `LECTEUR` ou `BIBLIOTHECAIRE` | Permet au serveur d'appliquer les permissions (`NF-SEC-02`). |
+| `statut` | `ACTIF` | Permet de désactiver ou verrouiller un compte sans le supprimer. |
+| `mfa_actif` | `false` | Indique si l'authentification multifacteur est activée ; notamment requise pour l'admin. |
+| `derniere_connexion` | `2026-12-01 09:00+01` | Affiche la dernière connexion et aide à repérer une activité anormale. |
+| `cree_le` | Horodatage généré | Date de création du compte. |
+| `modifie_le` | Horodatage généré/actualisé | Date de la dernière modification du compte. |
 
-Le GIN est utile lorsque la requête de recherche utilise le vecteur `notice.recherche` avec l'opérateur plein texte PostgreSQL `@@`. Il ne remplace pas l'index ISBN, ni les recherches de nom d'auteur.
+**Pourquoi ne pas mettre les prêts dans cette table ?** Les permissions de connexion et les
+droits d'emprunt ne sont pas les mêmes : les prêts pointent vers `adherent`, tandis que les
+actions du personnel pointent vers `utilisateur`.
 
-La migration versionnée [`database/migrations/001_remove_derived_circulation_state.sql`](database/migrations/001_remove_derived_circulation_state.sql) applique ces changements à une base existante. Elle n'a pas été exécutée sur une base de données dans le cadre de ce travail.
+### `adherent` — le dossier et les droits d'emprunt
+
+Cette table sert à inscrire une personne, retrouver son dossier au comptoir et savoir quelles
+règles lui appliquer. Elle ne contient ni compteur de prêts ni quota fixe : ceux-ci se calculent.
+
+| Colonne | Exemple | Pourquoi elle existe |
+|---|---|---|
+| `id` (PK) | UUID généré | Identifiant interne utilisé par les prêts, réservations et sanctions. |
+| `numero_carte` | `C-2026-0142` | Identifiant scannable pour retrouver rapidement la personne. |
+| `nom` | `Martin` | Distinguer et rechercher le dossier au comptoir. |
+| `prenom` | `Lina` | Présenter et distinguer le dossier. |
+| `type` | `ETUDIANT` | Choisir le quota et la durée associés dans `parametre`. |
+| `email` | `lina@example.invalid` | Envoyer confirmations et rappels ; unique dans le schéma. |
+| `telephone` (nullable) | `0600000000` | Moyen de contact facultatif pour les relances prévues. |
+| `filiere` (nullable) | `Science des données` | Permettre les statistiques par filière sans créer une table dédiée. |
+| `date_inscription` | `2026-09-01` | Savoir quand l'adhésion a commencé. |
+| `date_validite` | `2027-08-31` | Refuser un nouveau prêt si l'adhésion est expirée et déclencher les alertes. |
+| `statut` | `ACTIF` | Distinguer dossier actif, suspendu, inactif ou expiré. La sanction est la source de vérité d'une suspension ; ce statut sert aussi à l'affichage. |
+| `utilisateur_id` (FK, unique, nullable) | UUID du compte de Lina | Relier le dossier à un compte portail lorsqu'il existe ; un bibliothécaire peut ne pas en avoir. |
+| `anonymise_le` (nullable) | `NULL` puis date d'anonymisation | Indiquer quand les données nominatives ont été anonymisées. |
+| `cree_le` | Horodatage généré | Date technique de création du dossier. |
+| `modifie_le` | Horodatage généré/actualisé | Date de dernière modification du dossier. |
+
+**Exemple :** un bibliothécaire crée le dossier de Lina même si elle n'a pas encore de compte
+web. Plus tard, le compte peut être relié par `utilisateur_id`. La carte et l'identité restent
+dans `adherent` parce que c'est ce dossier que les prêts doivent référencer.
+
+### `notice` — une fiche de titre, pas une copie
+
+La notice alimente la recherche du catalogue. On peut créer la fiche avant d'avoir reçu des
+copies ; leur arrivée créera des lignes `exemplaire`.
+
+| Colonne | Exemple | Pourquoi elle existe |
+|---|---|---|
+| `id` (PK) | UUID généré | Identifie la fiche et sert de cible aux exemplaires, auteurs, genres et réservations. |
+| `isbn` (nullable) | `9782070408504` | Identifier et dédoublonner le titre si un ISBN existe. |
+| `titre` | `Les Misérables` | Texte principal affiché et recherché. |
+| `sous_titre` (nullable) | `Tome I` | Distinguer les volumes ou précisions de titre. |
+| `editeur` (nullable) | `Gallimard` | Afficher et filtrer le catalogue. |
+| `annee` (nullable) | `1862` | Décrire l'édition et permettre les filtres par année. |
+| `langue` | `fr` | Filtrer les documents par langue. |
+| `resume` (nullable) | `Jean Valjean…` | Présenter le document et contribuer à la recherche plein texte. |
+| `cote` (nullable) | `843 HUG` | Donner le repère de classement utilisé pour trouver le document. |
+| `couverture_url` (nullable) | URL d'une couverture | Afficher une image si une adresse de couverture est disponible. |
+| `statut` | `ACTIVE` | Masquer du catalogue une fiche archivée sans effacer son historique. |
+| `recherche` | Vecteur généré par trigger | Accélérer la recherche plein texte ; l'application ne le remplit pas à la main. |
+| `cree_le` | Horodatage généré | Date de création de la fiche. |
+| `modifie_le` | Horodatage généré/actualisé | Date de la dernière modification bibliographique. |
+
+**À ne pas ajouter :** `nombre_disponible`. La disponibilité change à chaque prêt, retour,
+réparation et réservation ; elle est calculée depuis les tables concernées.
+
+### `exemplaire` — une copie matérielle
+
+Un exemplaire correspond à un objet qu'on peut scanner, prêter, réparer, déclarer perdu ou
+localiser. Une notice peut donc avoir plusieurs exemplaires.
+
+| Colonne | Exemple | Pourquoi elle existe |
+|---|---|---|
+| `id` (PK) | UUID généré | Identifiant interne référencé par les prêts et les réservations servies. |
+| `code_barre` | `EX-0002` | Identifier la copie au scan ; unique pour ne pas confondre deux objets. |
+| `notice_id` (FK) | UUID de *Les Misérables* | Dire de quel titre cette copie est une version physique. |
+| `statut` | `DISPONIBLE` | Décrire l'état physique suivi pour la copie : disponible, en réparation, en transfert, perdu ou retiré. Un prêt ou une réservation ne modifie pas cette colonne ; ce n'est pas le statut « emprunté ». |
+| `etat` | `BON` | Décrire l'usure matérielle, indépendamment de la circulation. |
+| `localisation` (nullable) | `A3-02` | Indiquer le rayon ou l'étagère où chercher cette copie. |
+| `date_acquisition` (nullable) | `2026-09-01` | Connaître l'ancienneté de la copie dans le fonds. |
+| `prix` (nullable) | `18.50` | Conserver une valeur de remplacement éventuelle, notamment en cas de perte. |
+| `cree_le` | Horodatage généré | Date d'ajout de cette copie dans la base. |
+| `modifie_le` | Horodatage généré/actualisé | Tracer sa dernière mise à jour. |
+
+## 4. Comprendre les tables de description du catalogue
+
+### `auteur` — une fiche réutilisable d'auteur
+
+On crée Victor Hugo une fois et on peut le relier à plusieurs notices. Sans ce référentiel, le
+nom serait recopié différemment dans chaque titre et une recherche d'auteur serait moins fiable.
+
+| Colonne | Exemple | Pourquoi elle existe |
+|---|---|---|
+| `id` (PK) | UUID généré | Identifiant utilisé dans les associations avec les notices. |
+| `nom` | `Hugo` | Nom de famille servant à identifier et rechercher l'auteur. |
+| `prenom` (nullable) | `Victor` | Distinguer les auteurs et afficher leur nom complet. |
+| `nationalite` (nullable) | `Française` | Information bibliographique facultative. |
+| `cree_le` | Horodatage généré | Savoir quand la fiche de référence a été créée. |
+
+### `genre` — vocabulaire commun des thèmes
+
+Le genre « Roman historique » est enregistré une fois, puis associé aux notices concernées.
+Cela évite des variantes comme « roman historique », « Romans historiques » et « historique ».
+
+| Colonne | Exemple | Pourquoi elle existe |
+|---|---|---|
+| `id` (PK) | UUID généré | Identifiant utilisé dans les associations avec les notices. |
+| `libelle` | `Roman` | Nom affiché et utilisé pour filtrer le catalogue ; unique. |
+| `code_dewey` (nullable) | `843` | Classement Dewey facultatif associé au genre. |
+| `cree_le` | Horodatage généré | Date d'ajout de ce terme au référentiel. |
+
+### `notice_auteur` — le lien entre un titre et ses auteurs
+
+Une notice peut avoir plusieurs auteurs et un auteur peut signer plusieurs notices. Cette table
+représente cette relation plusieurs-à-plusieurs sans répéter la fiche d'un auteur.
+
+| Colonne | Exemple | Pourquoi elle existe |
+|---|---|---|
+| `notice_id` (PK/FK) | UUID de *Les Misérables* | Indique le titre associé. |
+| `auteur_id` (PK/FK) | UUID de Victor Hugo | Indique l'auteur associé. |
+| `ordre` | `1` | Afficher les auteurs dans le bon ordre quand il y en a plusieurs. |
+
+La paire `notice_id` + `auteur_id` est la clé primaire : le même auteur ne peut pas être attaché
+deux fois à la même notice.
+
+### `notice_genre` — le lien entre un titre et ses genres
+
+Un titre peut appartenir à plusieurs genres et un genre peut regrouper plusieurs titres. Cette
+table rend possibles les filtres du catalogue.
+
+| Colonne | Exemple | Pourquoi elle existe |
+|---|---|---|
+| `notice_id` (PK/FK) | UUID de *Les Misérables* | Indique le titre classé. |
+| `genre_id` (PK/FK) | UUID du genre `Roman` | Indique le genre auquel le titre appartient. |
+
+La paire est la clé primaire : la même notice ne peut pas recevoir deux fois le même genre.
+
+## 5. Comprendre les tables de circulation
+
+### `pret` — une opération de prêt et son historique
+
+Chaque emprunt crée une ligne. Au retour, on complète cette ligne au lieu d'en créer une
+nouvelle : on conserve ainsi la trace de qui a emprunté quelle copie et à quelles dates.
+
+| Colonne | Exemple | Pourquoi elle existe |
+|---|---|---|
+| `id` (PK) | UUID généré | Identifier cette opération de prêt. |
+| `exemplaire_id` (FK) | UUID de `EX-0002` | Savoir quelle copie précise est sortie. |
+| `adherent_id` (FK) | UUID de Lina | Savoir quel dossier a emprunté la copie. |
+| `date_pret` | `2026-12-01` | Enregistrer le jour où le prêt commence. |
+| `date_echeance` | Date calculée, par exemple `2026-12-21` | Dire quand le retour est attendu ; calcul selon le type, les paramètres et le calendrier. |
+| `date_retour` (nullable) | `NULL`, puis `2026-12-18` | Rester vide tant que la copie n'est pas rendue ; dater le retour ensuite. |
+| `nb_prolongations` | `0`, puis `1` | Savoir si la prolongation permise a déjà été utilisée (`RM-07`). |
+| `agent_id` (FK, nullable) | UUID du bibliothécaire | Savoir quel membre du personnel a enregistré l'opération, si applicable. |
+| `statut` | `EN_COURS`, puis `TERMINE` | Suivre le cycle du prêt ; les valeurs prévues sont `EN_COURS`, `TERMINE`, `PERDU`. |
+| `notes` (nullable) | `Retour au comptoir` | Garder une remarque de suivi utile, si nécessaire. |
+| `cree_le` | Horodatage généré | Tracer la création technique de la ligne. |
+| `modifie_le` | Horodatage généré/actualisé | Tracer sa dernière modification, par exemple le retour. |
+
+**Le retard n'est pas un statut à enregistrer.** Tant que le prêt est `EN_COURS`, le site compare
+`date_echeance` à la date du jour pour déterminer s'il est en retard, comme expliqué au §6.2 du
+cahier. Il n'y a donc pas de `statut = 'EN_RETARD'`. La règle de suspension déclenchée par un
+retard est distincte et relève de `RM-09`.
+
+### `reservation` — une place dans la file pour un titre
+
+On réserve *Les Misérables*, pas `EX-0002` spécifiquement : quand une copie se libère, le système
+la propose au premier adhérent en attente. L'ordre est calculé avec `date_demande`, puis l'ID
+pour départager les demandes simultanées.
+
+| Colonne | Exemple | Pourquoi elle existe |
+|---|---|---|
+| `id` (PK) | UUID généré | Identifier la demande et la relier aux notifications. |
+| `notice_id` (FK) | UUID de *Les Misérables* | Indiquer quel titre est demandé. |
+| `adherent_id` (FK) | UUID de Lina | Indiquer qui attend le titre. |
+| `date_demande` | `2026-12-02 09:15+01` | Déterminer l'ordre d'arrivée dans la file FIFO. |
+| `statut` | `EN_ATTENTE`, puis `PRETE` | Suivre la demande : attente, mise à disposition, retrait, expiration ou annulation. |
+| `date_expiration` (nullable) | `2026-12-04 09:15+01` | Fixer la limite de retrait après mise à disposition (`RM-11`, 48 h par défaut). |
+| `exemplaire_id` (FK, nullable) | UUID de `EX-0002` | Indiquer la copie mise de côté lorsque la demande passe à `PRETE`. |
+| `cree_le` | Horodatage généré | Tracer la création technique de la demande. |
+| `modifie_le` | Horodatage généré/actualisé | Tracer un changement de statut, par exemple son expiration. |
+
+**Le rang n'est pas une colonne.** La position (« 2e dans la file ») est recalculée à la lecture
+pour éviter de réécrire tous les rangs chaque fois qu'une demande sort de la file.
+
+### `sanction` — une suspension ou une décision motivée
+
+Si un retard entraîne une suspension, ou si une décision manuelle est nécessaire, la ligne
+explique à qui elle s'applique, pourquoi et pendant quelle période. Le comptoir peut ainsi
+refuser un nouveau prêt avec une date de fin claire.
+
+| Colonne | Exemple | Pourquoi elle existe |
+|---|---|---|
+| `id` (PK) | UUID généré | Identifier la sanction. |
+| `adherent_id` (FK) | UUID de Lina | Savoir quel dossier est concerné. |
+| `pret_id` (FK, nullable) | UUID du prêt en retard | Relier la sanction au prêt qui l'a déclenchée, s'il y en a un. |
+| `type` | `RETARD` | Classer l'origine : retard, abus, perte ou autre. |
+| `motif` | `Retard de 3 jours` | Expliquer la décision au personnel et à l'adhérent. |
+| `date_debut` | `2026-12-18` | Déterminer quand la suspension commence. |
+| `date_fin` | `2026-12-21` | Déterminer jusqu'à quand le blocage s'applique. |
+| `levee_par` (FK, nullable) | UUID de l'administrateur | Garder la trace du compte qui a levé une sanction, si elle est levée manuellement. |
+| `cree_le` | Horodatage généré | Tracer quand la décision a été inscrite. |
+
+La durée automatique est calculée selon `parametre` et `RM-09` (un jour par jour de retard,
+plafonné à 15 jours par défaut). `sanction` est la source de vérité d'une suspension ; le champ
+`adherent.statut` est notamment synchronisé pour l'affichage.
+
+## 6. Comprendre les tables de réglage, de suivi et de statistiques
+
+### `notification` — la trace d'un message
+
+Cette table permet de savoir quel message doit partir, s'il a été envoyé et à quelle personne.
+Elle sert aussi à empêcher certaines alertes d'être envoyées deux fois (`RM-19`).
+
+| Colonne | Exemple | Pourquoi elle existe |
+|---|---|---|
+| `id` (PK) | UUID généré | Identifier le message. |
+| `adherent_id` (FK) | UUID de Lina | Savoir à qui le message est destiné. |
+| `pret_id` (FK, nullable) | UUID du prêt | Relier une alerte d'échéance ou une relance au prêt concerné. |
+| `reservation_id` (FK, nullable) | UUID de la réservation | Relier un message de disponibilité ou de rappel à la réservation. |
+| `type` | `ALERTE_J1` ou `RESERVATION_DISPONIBLE` | Savoir quel événement a déclenché le message. |
+| `canal` | `EMAIL` ou `IN_APP` | Indiquer par quel moyen l'envoyer. |
+| `statut_envoi` | `EN_ATTENTE`, puis `ENVOYE` | Suivre le traitement technique ou repérer un échec. |
+| `date_envoi` | `2026-12-21 08:00+01` | Dater la mise en file du message ; `statut_envoi` permet de savoir s'il a réellement été envoyé. |
+| `jour_envoi` (généré) | `2026-12-21` | Jour calculé dans `Europe/Paris`, utilisé pour l'anti-doublon quotidien. |
+| `contenu` (nullable) | `Votre prêt arrive à échéance…` | Conserver le texte effectivement préparé ou envoyé, si nécessaire. |
+| `cree_le` | Horodatage généré | Tracer la création de l'enregistrement de notification. |
+
+### `parametre` — les règles modifiables par l'administrateur
+
+Le programme lit ici les durées, quotas et délais au lieu de les disperser dans le code. Modifier
+une règle s'applique aux nouvelles opérations ; cela ne recalcule pas les échéances déjà données
+(`F-ADM-03`).
+
+| Colonne | Exemple | Pourquoi elle existe |
+|---|---|---|
+| `cle` (PK) | `quota_pret_etudiant` | Nom stable permettant au système de retrouver un réglage précis. |
+| `valeur` | `3` | Valeur actuelle, gardée en texte puis convertie selon le type. |
+| `type` | `ENTIER` | Indiquer comment lire la valeur : entier, durée, booléen ou texte. |
+| `description` | `Nombre maximal de prêts étudiants` | Expliquer le réglage dans l'administration. |
+| `modifie_par` (FK, nullable) | UUID de l'administrateur | Tracer qui a changé le réglage. |
+| `modifie_le` | Horodatage | Savoir quand il a été modifié. |
+
+Exemples de clés : `duree_pret_etudiant`, `quota_pret_etudiant`,
+`reservation_delai_retrait_heures`. Les valeurs par défaut détaillées sont au §8 du cahier.
+
+### `journal_audit` — l'historique des actions sensibles
+
+Quand un membre du personnel crée un prêt, modifie une fiche ou change un paramètre, le journal
+peut garder qui a fait quoi, sur quel enregistrement et quand. Il est en **ajout seul** : on ne
+modifie pas et on ne supprime pas une ancienne trace (`F-ADM-04`).
+
+| Colonne | Exemple | Pourquoi elle existe |
+|---|---|---|
+| `id` (PK) | `1042` | Numéro séquentiel facilitant l'ordre de consultation. |
+| `acteur_id` (FK, nullable) | UUID du bibliothécaire | Identifier le compte à l'origine de l'action ; vide pour une tâche système. |
+| `action` | `CREATION_PRET` | Nommer l'opération réalisée. |
+| `entite` | `pret` | Indiquer le type d'enregistrement concerné. |
+| `entite_id` (nullable) | UUID du prêt | Retrouver la ligne concernée, si elle a un identifiant. |
+| `valeur_avant` (nullable) | Objet JSON | Capturer l'état précédent lors d'une modification, si utile. |
+| `valeur_apres` (nullable) | `{"statut":"EN_COURS"}` | Capturer l'état obtenu après l'action, si utile. |
+| `ip` (nullable) | `192.0.2.10` | Aider à investiguer une action depuis une origine réseau, si disponible. |
+| `horodatage` | Horodatage généré | Savoir quand l'action a eu lieu. |
+
+**Prudence :** les valeurs d'audit doivent être minimisées et expurgées des secrets et données
+personnelles inutiles. Le fait qu'un champ JSON puisse contenir un état complet ne signifie pas
+qu'il faille y copier un dossier entier (`NF-RGPD-01`, `NF-SEC`).
+
+### `stat_jour` — une photographie quotidienne des indicateurs
+
+Un traitement alimente ces totaux pour que le tableau de bord consulte des agrégats datés au
+lieu de recompter tout l'historique à chaque affichage (`NF-PERF-01`, §13 du cahier).
+
+| Colonne | Exemple | Pourquoi elle existe |
+|---|---|---|
+| `jour` (PK) | `2026-12-10` | Identifier le jour résumé ; une seule photographie par jour. |
+| `nb_prets` | `42` | Compter les prêts enregistrés ce jour-là. |
+| `nb_retours` | `35` | Compter les retours du jour. |
+| `nb_retards` | `8` | Compter les prêts en retard à la fin de ce jour, pas les nouveaux retards seulement. |
+| `nb_adherents_actifs` | `1200` | Connaître le nombre d'adhérents actifs selon la définition du traitement. |
+| `nb_reservations` | `14` | Résumer les réservations comptabilisées ce jour-là. |
+| `maj_le` | Horodatage généré/actualisé | Savoir quand la photographie a été recalculée. |
+
+Ce sont des agrégats recalculables, pas la source de vérité des prêts ou des retours. En cas de
+besoin, le traitement peut les reconstruire depuis les données opérationnelles.
+
+### `jour_fermeture` — les dates où la bibliothèque est fermée
+
+Les fonctions de calcul de date d'échéance consultent cette table pour éviter de fixer une
+échéance un jour de fermeture exceptionnelle (`RM-13`, `F-ADM-07`).
+
+| Colonne | Exemple | Pourquoi elle existe |
+|---|---|---|
+| `jour` (PK) | `2027-01-01` | Date précise de fermeture ; utilisée dans le calcul du prochain jour d'ouverture. |
+| `libelle` | `Jour de l'An` | Expliquer la fermeture à la personne qui gère le calendrier. |
+
+Les fermetures hebdomadaires sont aussi configurées par `parametre` ; cette table sert aux dates
+spécifiques comme les jours fériés ou une fermeture exceptionnelle.
+
+### `suggestion_acquisition` — une proposition d'achat à examiner
+
+Quand un titre est très demandé et que le fonds ne répond pas à la demande, le système peut
+créer une proposition. Elle aide le personnel à décider d'acheter une nouvelle copie
+(`F-INN-03`).
+
+| Colonne | Exemple | Pourquoi elle existe |
+|---|---|---|
+| `id` (PK) | UUID généré | Identifier cette proposition. |
+| `notice_id` (FK) | UUID de *Les Misérables* | Identifier le titre auquel l'achat proposé se rapporte. |
+| `motif` | `Demande supérieure au fonds disponible` | Expliquer pourquoi le système a proposé un achat. |
+| `nb_reservations` | `4` | Garder le nombre observé lors de la création de la suggestion. |
+| `statut` | `NOUVELLE`, puis `VALIDEE` | Suivre la décision : nouvelle, validée, commandée ou rejetée. |
+| `traite_par` (FK, nullable) | UUID de la bibliothécaire | Identifier qui a examiné la proposition. |
+| `traite_le` (nullable) | Date de traitement | Savoir quand elle a été décidée ; vide tant qu'elle est ouverte. |
+| `cree_le` | Horodatage généré | Savoir quand elle a été proposée. |
+
+## 7. À quoi servent les 17 tables, en une vue d'ensemble
+
+| Table | Question à laquelle elle répond | Exemple de moment où elle intervient |
+|---|---|---|
+| `utilisateur` | Qui peut se connecter, et avec quel rôle ? | Connexion de Lina ou action du bibliothécaire |
+| `adherent` | Qui peut emprunter et quelles sont ses informations d'adhésion ? | Inscription et scan de la carte |
+| `notice` | Quel titre le catalogue décrit-il ? | Création ou recherche de *Les Misérables* |
+| `exemplaire` | Quelle copie physique est concernée ? | Scan, localisation, réparation ou retrait |
+| `auteur` | Qui a écrit le document ? | Réutilisation de la fiche Victor Hugo |
+| `genre` | Quel terme de classement peut servir de filtre ? | Filtre « Roman » |
+| `notice_auteur` | Quel auteur est associé à quelle notice et dans quel ordre ? | Association Victor Hugo–*Les Misérables* |
+| `notice_genre` | Quel genre est associé à quelle notice ? | Association du titre au genre Roman |
+| `pret` | Qui a pris quelle copie, quand et quand l'a-t-elle rendue ? | Prêt au comptoir et retour |
+| `reservation` | Qui attend quel titre et où en est sa demande ? | File d'attente et mise de côté d'une copie |
+| `sanction` | Pourquoi et jusqu'à quand un prêt est-il bloqué ? | Suspension après retard ou décision manuelle |
+| `notification` | Quel message est à envoyer ou a été envoyé ? | Alerte d'échéance ou disponibilité réservée |
+| `parametre` | Quelles règles de prêt sont actives ? | Calcul du quota et de l'échéance |
+| `journal_audit` | Quel compte a fait quelle action sensible ? | Consultation de la création d'un prêt |
+| `stat_jour` | Quels étaient les chiffres résumés à une date donnée ? | Tableau de bord et rapport |
+| `jour_fermeture` | Quelles dates exceptionnelles faut-il exclure du calendrier ? | Calcul d'une échéance |
+| `suggestion_acquisition` | Quel titre pourrait nécessiter de nouvelles copies ? | Examen des titres très réservés |
+
+## 8. Ce que la base ne stocke volontairement pas
+
+| Valeur tentante | Où la trouver à la place | Pourquoi ne pas la stocker en double |
+|---|---|---|
+| Nombre de copies disponibles d'une notice | Calcul depuis `exemplaire`, `pret` et `reservation` | Un compteur pourrait ne plus correspondre aux opérations réellement enregistrées. |
+| Nombre de prêts actifs d'un adhérent | Comptage des lignes `pret` en `EN_COURS` | Le quota dépend du type et des paramètres ; un compteur deviendrait obsolète. |
+| Statut `EN_RETARD` sur un prêt | Comparaison entre échéance et date du jour | Il pourrait rester faux après le passage d'une date ou l'échec d'une tâche planifiée. |
+| Rang permanent d'une réservation | Classement des demandes actives par date et identifiant | Le rang change quand une demande est servie, annulée ou expirée. |
+| Mot de passe en clair | Vérification contre `mot_de_passe_hash` | Une fuite de la base ne doit pas révéler les mots de passe. |
+| État « emprunté » dans `exemplaire.statut` | Ligne active dans `pret` | Le prêt a déjà son propre historique ; dupliquer l'état crée des incohérences. |
+
+**Archivage et historique :** on désactive ou archive une entité au lieu de la supprimer. Un
+retour met à jour le prêt qui existait déjà. L'anonymisation RGPD retire les éléments
+identifiants concernés tout en préservant les statistiques autorisées (`RM-17`).
+
+## 9. Parcours des dépôts de référence
+
+Le guide et les règles de la bibliothèque UCT s'appuient d'abord sur le cahier des charges et
+sur `MCD.md`. Le dépôt `references/library-manager-app/backend/database/init.sql` a été consulté
+comme exemple d'implémentation PostgreSQL, et son approche n'est pas recopiée lorsqu'elle
+contredit le besoin UCT : en particulier, UCT calcule la disponibilité depuis les prêts actifs
+et les exemplaires, au lieu de maintenir un compteur de stock. L'index et les autres dépôts
+d'inspiration sont décrits dans [`references/README.md`](references/README.md).
+
+Pour vérifier une question précise :
+
+- **Pourquoi cette règle ?** Voir `CAHIER_DES_CHARGES.md` §8 et l'identifiant `RM-xx`.
+- **Quel acteur fait l'action ?** Voir les profils et permissions au §4, puis le module `F-xx`
+  au §7.
+- **Quelle ligne est créée ou mise à jour ?** Suivre le parcours §9 et le flux de données §11.
+- **Quelle colonne ou contrainte la représente ?** Voir ce guide, puis `MCD.md` et
+  `database/schema.sql`.
