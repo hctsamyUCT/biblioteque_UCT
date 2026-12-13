@@ -86,7 +86,7 @@ erDiagram
 Deux entités sont **volontairement séparées** alors qu'elles se ressemblent :
 
 - **`notice`** = l'œuvre (« Les Misérables »). C'est ce qu'on cherche, ce qu'on réserve.
-- **`exemplaire`** = l'objet physique (« l'exemplaire 3, code-barres EX-0002, rayon R4 »). C'est ce qu'on scanne, ce qu'on prête, ce qu'on répare.
+- **`exemplaire`** = l'objet physique (« l'exemplaire 3, code d’exemplaire EX-0002, rayon R4 »). C'est ce qu'on scanne, ce qu'on prête, ce qu'on répare.
 
 Confondre les deux est l'erreur de conception la plus fréquente dans les projets de bibliothèque : elle interdit d'avoir trois copies du même livre dont une seule est empruntée.
 
@@ -105,7 +105,6 @@ Légende : **`PK`** clé primaire · **`FK`** clé étrangère · *(nul)* = auto
 | `mot_de_passe_hash` | varchar(255) | non nul | Argon2id, jamais en clair |
 | `role` | enum | `LECTEUR` / `BIBLIOTHECAIRE` / `ADMIN` | RBAC |
 | `statut` | enum | `ACTIF` / `INACTIF` / `VERROUILLE` | Sécurité |
-| `mfa_actif` | boolean | défaut faux | Obligatoire pour les admins |
 | `derniere_connexion` | timestamptz | *(nul)* | Détection d'anomalies |
 
 **Distinction :** un compte n'est pas un adhérent. Un bibliothécaire a un compte sans dossier d'emprunt ; un étudiant a les deux, reliés par `utilisateur_id`.
@@ -164,7 +163,7 @@ Légende : **`PK`** clé primaire · **`FK`** clé étrangère · *(nul)* = auto
 | Attribut | Type | Contrainte | Rôle |
 | :--- | :--- | :--- | :--- |
 | `id` | uuid | PK | — |
-| `code_barre` | varchar(30) | unique, non nul | Scan au comptoir |
+| `code_exemplaire` | varchar(30) | unique, non nul | Code de la copie, saisi ou lu au scan |
 | `notice_id` | uuid | FK, non nul | Œuvre rattachée |
 | `statut` | enum | `DISPONIBLE` / `A_REMETTRE_EN_ETAT` / `EN_TRANSFERT` / `PERDU` / `RETIRE` | État physique uniquement |
 | `etat` | enum | `NEUF` / `BON` / `USE` / `DEGRADE` | Désherbage |
@@ -288,7 +287,7 @@ Notation : `(min, max)` du côté de l'entité citée.
 | # | Règle | Implémentation | Effet si on la contourne |
 | :-: | :--- | :--- | :--- |
 | RG-1 | ISBN unique si renseigné | index unique partiel | Doublon refusé |
-| RG-2 | Code-barres unique | `UNIQUE` | Doublon refusé |
+| RG-2 | Code d’exemplaire unique | `UNIQUE` | Doublon refusé |
 | RG-3 | Un seul prêt actif par exemplaire | index unique partiel `WHERE statut = 'EN_COURS'` + contrôle explicite | `23505` / message lisible |
 | RG-4 | `date_echeance > date_pret` | `CHECK` | Insertion refusée |
 | RG-5 | `date_retour ≥ date_pret` | `CHECK` | Insertion refusée |
@@ -318,7 +317,7 @@ Notation : `(min, max)` du côté de l'entité citée.
 | Type fermé | `ENUM` nommé |
 | Calcul dérivé | Vue ou fonction, jamais une colonne |
 
-**Choix de clés :** aucun identifiant métier n'est utilisé comme clé primaire. Le numéro de carte, l'ISBN et le code-barres sont **uniques mais pas clés** : ils peuvent être corrigés un jour (carte refaite, ISBN mal saisi à l'import) sans réécrire tout l'historique. Les UUID survivent à une fusion de bases ou à un import d'un autre logiciel.
+**Choix de clés :** aucun identifiant métier n'est utilisé comme clé primaire. Le numéro de carte, l'ISBN et le code d’exemplaire sont **uniques mais pas clés** : ils peuvent être corrigés un jour (carte refaite, ISBN mal saisi à l'import) sans réécrire tout l'historique. Les UUID survivent à une fusion de bases ou à un import d'un autre logiciel.
 
 **Intégrité référentielle :** `ON DELETE RESTRICT` par défaut sur les entités historiques, `CASCADE` uniquement sur les tables d'association pures (`notice_auteur`, `notice_genre`) où la suppression n'efface aucune donnée métier.
 

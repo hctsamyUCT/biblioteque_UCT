@@ -139,7 +139,7 @@
       "dot": "rose",
       "title": "Sécurité et conservation",
       "items": [
-        "RBAC vérifié côté serveur à chaque requête; MFA obligatoire pour les administrateurs.",
+        "Le serveur vérifie les droits à chaque requête.",
         "Archivage logique, journal d'audit en ajout seul, puis anonymisation des prêts après 3 ans.",
         "Les règles de prêt résident dans les services métier, pas dans React ni dans les contrôleurs."
       ]

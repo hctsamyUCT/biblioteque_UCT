@@ -45,7 +45,7 @@ Les priorités correspondent au cahier des charges : **MUST** = indispensable po
 | :--- | :--- | :--- |
 | `F-CAT-01` | Créer une notice avec les informations du livre, ses auteurs, genres et sa couverture. | MUST |
 | `F-CAT-02` | Valider le format et la clé ISBN, et empêcher les doublons. | MUST |
-| `F-CAT-03` | Rattacher plusieurs exemplaires physiques à une notice et leur attribuer un code-barres unique. | MUST |
+| `F-CAT-03` | Rattacher plusieurs exemplaires physiques à une notice et leur attribuer un code d’exemplaire unique, imprimable en code-barres. | MUST |
 | `F-CAT-04` | Rechercher par titre, auteur, ISBN, cote ou résumé, sans sensibilité aux accents et à la casse. | MUST |
 | `F-CAT-05` | Filtrer et trier par genre, langue, disponibilité, année, rayon ou popularité. | MUST |
 | `F-CAT-06` | Modifier une notice sans réécrire l'historique des prêts. | MUST |
@@ -77,7 +77,7 @@ Les priorités correspondent au cahier des charges : **MUST** = indispensable po
 | `F-CIR-01` | Enregistrer un prêt en scannant la carte de l'adhérent puis le code-barres de l'exemplaire. | MUST |
 | `F-CIR-02` | Vérifier l'éligibilité et afficher la cause précise d'un refus. | MUST |
 | `F-CIR-03` | Calculer l'échéance selon le type d'adhérent, les paramètres et les jours de fermeture. | MUST |
-| `F-CIR-04` | Enregistrer un retour à partir du code-barres de l'exemplaire. | MUST |
+| `F-CIR-04` | Enregistrer un retour à partir du code de l’exemplaire lu sur son étiquette ou saisi au comptoir. | MUST |
 | `F-CIR-05` | Prolonger un prêt dans les limites prévues et refuser si une réservation l'interdit. | MUST |
 | `F-CIR-06` | Afficher si un prêt est en cours, terminé ou en retard ; le retard est calculé, non stocké. | MUST |
 | `F-CIR-07` | Consulter la liste des retards, triée par ancienneté. | MUST |
@@ -229,7 +229,7 @@ résultats déjà mesurés.
 
 | Domaine | Identifiants | Ce qui est attendu |
 | :--- | :--- | :--- |
-| **Sécurité** | `NF-SEC-01` à `NF-SEC-09` | Mots de passe hachés Argon2id, RBAC côté serveur, sessions JWT révocables, MFA obligatoire pour les admins, protections OWASP, HTTPS, secrets hors Git, limitation de débit et absence de données personnelles dans les logs. |
+| **Sécurité** | `NF-SEC-01` à `NF-SEC-09` | Mots de passe hachés Argon2id, RBAC côté serveur, sessions JWT révocables, protections OWASP, HTTPS, secrets hors Git, limitation de débit et absence de données personnelles dans les logs. |
 | **Ergonomie et accessibilité** | `NF-ERG-01` à `NF-ERG-09` | Interface responsive de 320 à 2560 px, opérations au comptoir sans souris, RGAA 4.1 AA, erreurs explicites, prise en main rapide, français avec anglais préparé, thèmes clair/sombre et confirmation des actions irréversibles. |
 | **Performance** | `NF-PERF-01` à `NF-PERF-07` | Recherche P95 < 300 ms sur 100 000 notices, tableau de bord < 1,5 s, transaction de prêt < 500 ms, Lighthouse ≥ 90, listes paginées, pas de requêtes N+1, test de charge de 50 utilisateurs avec P95 < 1 s. |
 | **Disponibilité et traçabilité** | `NF-DIS-01` à `NF-DIS-05` | Sauvegarde quotidienne chiffrée (RPO ≤ 24 h), restauration testée (RTO ≤ 4 h), audit immuable, logs structurés et endpoint de santé, migrations versionnées et testées. |

@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "receiptId": "0de33c75-718f-425f-83ac-1a8668727bcd",
+  "receiptId": "08072202-fab5-47d4-9ddc-26a374d587e1",
   "status": "current",
   "command": "deliver",
   "type": "architecture",
-  "input": "C:\\Users\\hp\\.copilot\\repos\\copilot-worktrees\\biblioteque\\hctsamyuct-super-giggle\\.archify\\architecture-bibliotheque-uct-20261210-2149\\candidate.json",
-  "output": "C:\\Users\\hp\\.copilot\\repos\\copilot-worktrees\\biblioteque\\hctsamyuct-super-giggle\\.archify\\architecture-bibliotheque-uct-20261210-2149\\architecture-bibliotheque-uct.html",
+  "input": "D:\\Hub\\biblioteque\\.archify\\architecture-bibliotheque-uct-20261210-2149\\candidate.json",
+  "output": "D:\\Hub\\biblioteque\\.archify\\architecture-bibliotheque-uct-20261210-2149\\architecture-bibliotheque-uct.html",
   "specification": {
-    "sha256": "3ca41512334d2aa5d7ab9a3010521956117aeba262107fbc226fd3e1604996e2",
-    "bytes": 5711
+    "sha256": "22e7e52498e18d63a53043256b3dd87360ea0ef08619d19e94c24dcfe371402a",
+    "bytes": 5512
   },
   "artifact": {
-    "sha256": "3acf72d97b21e64ca99fcabe249749e21865102e712aab666bc582cc80b23ad1",
-    "bytes": 946785
+    "sha256": "7706424d018367202c2d0c0e2d995654f72133170a64c2d617486d5a99b26c65",
+    "bytes": 946744
   }
 }

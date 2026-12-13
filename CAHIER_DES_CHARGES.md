@@ -194,7 +194,7 @@ Tout le site repose sur cinq objets. Les comprendre, c'est comprendre 80 % du pr
 | Objet | Ce que c'est | Exemple |
 | :--- | :--- | :--- |
 | **Notice** | La description d'une œuvre (le livre en tant que titre) | *Les Misérables*, Victor Hugo, 1862, ISBN 978-2-07-040850-4 |
-| **Exemplaire** | L'objet physique posé sur l'étagère, avec son propre code-barres | EX-0001, EX-0002, EX-0003… |
+| **Exemplaire** | L’objet physique posé sur l’étagère, identifié par son code d’exemplaire | EX-0001, EX-0002, EX-0003… |
 | **Adhérent** | La personne inscrite, avec son type et son quota | Étudiant n° C-2026-0142 |
 | **Prêt** | Le lien temporaire entre un exemplaire et un adhérent, avec une date d'échéance | EX-0002 prêté jusqu'au 24/12 |
 | **Réservation** | La demande d'un adhérent sur un ouvrage indisponible, dans une file d'attente | 3ᵉ dans la file |
@@ -273,13 +273,13 @@ Priorités : `MUST` (v1 bloquante) · `SHOULD` (v1 si le temps le permet) · `CO
 
 **À quoi ça sert :** tenir le fonds documentaire à jour et permettre de retrouver un ouvrage en quelques secondes.
 
-**Comment ça se passe :** le bibliothécaire saisit l'ISBN, la fiche se remplit automatiquement (`F-INT-02`), il ajoute le nombre d'exemplaires physiques, chacun reçoit un code-barres. Côté usager, la recherche accepte les fautes de casse et d'accents : « miserables » trouve « Les Misérables ».
+**Comment ça se passe :** le bibliothécaire saisit l'ISBN, la fiche se remplit automatiquement (`F-INT-02`), il ajoute le nombre d'exemplaires physiques, chacun reçoit un code d’exemplaire imprimable en code-barres. Côté usager, la recherche accepte les fautes de casse et d'accents : « miserables » trouve « Les Misérables ».
 
 | ID | Fonction | Description | Priorité | Critère d'acceptation |
 | :--- | :--- | :--- | :-: | :--- |
 | `F-CAT-01` | Créer une notice | Titre, auteur(s), ISBN, éditeur, année, genre(s), langue, résumé, cote, couverture | MUST | La notice est trouvable immédiatement après validation |
 | `F-CAT-02` | Valider l'ISBN | Contrôle de la clé ISBN-10/13 ; refus si l'ISBN existe déjà | MUST | Un ISBN invalide est refusé avec un message explicite |
-| `F-CAT-03` | Ajouter des exemplaires | 1 notice → N exemplaires, code-barres unique chacun | MUST | La disponibilité se recalcule sans action manuelle |
+| `F-CAT-03` | Ajouter des exemplaires | 1 notice → N exemplaires, chacun avec un code unique | MUST | La disponibilité se recalcule sans action manuelle |
 | `F-CAT-04` | Rechercher | Plein texte sur titre, auteur, ISBN, cote, résumé ; insensible à la casse et aux accents | MUST | « miserables » trouve « Les Misérables » |
 | `F-CAT-05` | Filtrer et trier | Genre, langue, disponibilité, année, rayon, popularité | MUST | Trois filtres combinés restent cohérents avec le compteur affiché |
 | `F-CAT-06` | Modifier une notice | Mise à jour sans casser les prêts en cours | MUST | Changer un titre ne réécrit pas l'historique des prêts |
@@ -431,7 +431,7 @@ L'ordre n'est pas cosmétique : **il détermine le message affiché**. Un biblio
 
 | ID | Fonction | Description | Priorité |
 | :--- | :--- | :--- | :-: |
-| `F-ADM-01` | Comptes du personnel | Création, désactivation, réinitialisation, MFA | MUST |
+| `F-ADM-01` | Comptes du personnel | Création, désactivation et réinitialisation du mot de passe | MUST |
 | `F-ADM-02` | Rôles et permissions | Attribution, contrôle serveur systématique | MUST |
 | `F-ADM-03` | Paramétrer les règles | Édition des `RM-01` à `RM-19` avec **aperçu de l'impact** | MUST |
 | `F-ADM-04` | Journal d'audit | Consultation filtrable, **non modifiable** | MUST |
@@ -507,7 +507,7 @@ sequenceDiagram
     API->>DB: dossier + prêts en cours + sanctions
     DB-->>API: quota 2/3, aucun retard
     API-->>UI: dossier affiché
-    L->>UI: scan code-barres EX-0002
+    L->>UI: scan de l’étiquette, qui renvoie EX-0002
     UI->>API: POST /prets
     API->>API: 7 contrôles d'éligibilité
     API->>DB: INSERT pret (date_echeance = +14 j)
@@ -580,7 +580,7 @@ C'est ce qui rend la boucle vertueuse : **plus le bibliothécaire travaille, plu
 | :--- | :--- | :--- | :--- |
 | 1. Scan de la carte | Bibliothécaire | `adherent` par `numero_carte` | — |
 | 2. Affichage du dossier | API | `pret` en cours, `sanction`, `parametre` | — |
-| 3. Scan de l'exemplaire | Bibliothécaire | `exemplaire` par `code_barre` | — |
+| 3. Scan de l'exemplaire | Bibliothécaire | `exemplaire` par `code_exemplaire` | — |
 | 4. Sept contrôles | API | `parametre` (quota, durée), `sanction`, `pret` | — |
 | 5. Création du prêt | API | — | `pret` (1 ligne) + `journal_audit` ; la disponibilité est recalculée depuis le prêt |
 | 6. Échéance | API | `parametre` RM-01 | `pret.date_echeance` |
@@ -703,7 +703,7 @@ erDiagram
 | Champ | Type | Contrainte | Rôle |
 | :--- | :--- | :--- | :--- |
 | `id` | `uuid` | clé primaire | — |
-| `code_barre` | `varchar(30)` | **unique**, non nul | Scan au comptoir |
+| `code_exemplaire` | `varchar(30)` | **unique**, non nul | Identifie la copie. Le personnel peut saisir ce code ou scanner son étiquette. |
 | `notice_id` | `uuid` | clé étrangère, non nul | Rattachement à l'œuvre |
 | `statut` | `enum` | `DISPONIBLE` / `A_REMETTRE_EN_ETAT` / `EN_TRANSFERT` / `PERDU` / `RETIRE` | État physique uniquement ; prêt et réservation sont déduits de leurs tables |
 | `etat` | `enum` | `NEUF` / `BON` / `USE` / `DEGRADE` | État physique, pour le désherbage |
@@ -765,7 +765,6 @@ La position affichée (`F-RES-05`) est calculée par classement des réservation
 | `mot_de_passe_hash` | `varchar(255)` | non nul | **Argon2id**, jamais en clair |
 | `role` | `enum` | `LECTEUR` / `BIBLIOTHECAIRE` / `ADMIN` | RBAC |
 | `statut` | `enum` | `ACTIF` / `INACTIF` / `VERROUILLE` | Sécurité |
-| `mfa_actif` | `boolean` | défaut `false` | Obligatoire pour les admins |
 | `derniere_connexion` | `timestamptz` | nullable | Détection d'anomalies |
 
 #### `journal_audit` — la mémoire du système
@@ -817,7 +816,7 @@ La position affichée (`F-RES-05`) est calculée par classement des réservation
 Ces règles doivent être garanties par la base de données, pas seulement par le code : un script maladroit ou une requête manuelle ne doit pas pouvoir casser le système.
 
 1. **ISBN unique** lorsqu'il est renseigné (index partiel, car toutes les notices anciennes n'ont pas d'ISBN).
-2. **Code-barres d'exemplaire unique.**
+2. **Code d’exemplaire unique.**
 3. **Pas deux prêts actifs sur le même exemplaire** (unicité partielle sur `exemplaire_id` filtrée sur `statut = 'EN_COURS'`).
 4. `date_echeance > date_pret`.
 5. `date_retour >= date_pret` lorsqu'elle existe.
@@ -833,7 +832,7 @@ Les trois premières sont les plus difficiles à rattraper plus tard : les oubli
 | :--- | :--- |
 | `adherent(numero_carte)` | Scan au comptoir, chaque prêt |
 | `adherent(nom, prenom)` | Recherche au comptoir |
-| `exemplaire(code_barre)` | Chaque prêt et chaque retour |
+| `exemplaire(code_exemplaire)` | Chaque prêt et chaque retour |
 | `pret(exemplaire_id)` partiel `EN_COURS` | Contrôle d'unicité + disponibilité |
 | `pret(adherent_id, statut)` | Dossier adhérent, quota |
 | `pret(date_echeance)` partiel `EN_COURS` | Liste des retards, alertes |
@@ -952,7 +951,7 @@ route  →  controller  →   service   →  repository  →  PostgreSQL
 | `NF-SEC-01` | Authentification | Mot de passe haché **Argon2id**, jamais en clair, jamais en log |
 | `NF-SEC-02` | Autorisation | RBAC vérifié **à chaque requête serveur**, testé par rôle |
 | `NF-SEC-03` | Sessions | JWT court (15 min) + refresh token révocable, déconnexion globale |
-| `NF-SEC-04` | Comptes | Verrouillage après 5 échecs, MFA **obligatoire pour les admins** |
+| `NF-SEC-04` | Comptes | Verrouillage après 5 échecs |
 | `NF-SEC-05` | Failles web | OWASP Top 10 : requêtes paramétrées, CSRF, en-têtes (CSP, HSTS) |
 | `NF-SEC-06` | Transport | HTTPS obligatoire, redirection HTTP→HTTPS |
 | `NF-SEC-07` | Secrets | Aucun secret dans Git ; `.env` ignoré, `.env.example` documenté |
@@ -1068,7 +1067,7 @@ route  →  controller  →   service   →  repository  →  PostgreSQL
 | :--- | :--- |
 | **MUST (v1)** | `F-CAT-01→07,09` · `F-ADH-01→05,07,08` · `F-CIR-01→07` · `F-RES-01→04` · `F-NOT-01→04,06,07` · `F-ADM-01→04` · `F-LEC-01→07` · `F-STA-01→06` · `NF-SEC-01→08` · `NF-PERF-01→05` · `NF-DIS-01,03` · `NF-RGPD-01,02` · `NF-MNT-01,07` |
 | **SHOULD (v1 si possible)** | `F-CAT-08,10` · `F-ADH-06,09` · `F-CIR-08,09,11` · `F-RES-05` · `F-NOT-05,08` · `F-ADM-05,06,07` · `F-LEC-08` · `F-STA-07,08` · `F-INT-01→04` · `F-INN-01,03,05,08,10,11` |
-| **COULD (v1.1)** | `F-CAT-11` · `F-ADH-10` · `F-RES-06` · `F-STA-09,10` · `F-INN-02,04,06,07,09,12` · MFA, exports PDF |
+| **COULD (v1.1)** | `F-CAT-11` · `F-ADH-10` · `F-RES-06` · `F-STA-09,10` · `F-INN-02,04,06,07,09,12` · Exports PDF |
 | **WON'T** | `F-CIR-10` (PEB) · paiement d'amendes · application mobile native · périodiques |
 
 ---
@@ -1184,7 +1183,7 @@ Le modèle de données de référence reste le §12 ; les règles restent les `R
    décrémentée par trigger. Chez nous la disponibilité se **calcule** (§5), sinon un incident en
    cours d'opération fait dériver le compteur sans que personne ne le voie.
 2. **Le livre sans exemplaire.** Ces trois projets confondent l'œuvre et l'objet physique : impossible
-   d'y suivre un code-barres, une cote ou un exemplaire à remettre en état. Notre §5.1 existe pour ça.
+   d’y suivre un code propre à chaque copie, une cote ou un exemplaire à remettre en état. Notre §5.1 existe pour ça.
 3. **Les règles en dur.** Quotas et durées vivent dans leurs fonctions ou leur code applicatif ;
    chez nous ils sont lus dans la table `parametre` (§12), pour être modifiables sans redéploiement.
 
@@ -1195,7 +1194,7 @@ Le modèle de données de référence reste le §12 ; les règles restent les `R
 | Terme | Définition |
 | :--- | :--- |
 | **Notice** | Description bibliographique d'une œuvre. Ne correspond pas à un objet physique. |
-| **Exemplaire** | L'objet physique en rayon, identifié par un code-barres unique. |
+| **Exemplaire** | L’objet physique en rayon, identifié par un code d’exemplaire unique. |
 | **Cote** | Référence de classement (ex. Dewey `843.7`). |
 | **Adhérent** | Usager inscrit ayant le droit d'emprunter. |
 | **Circulation** | Ensemble des opérations de prêt, retour, prolongation et réservation. |

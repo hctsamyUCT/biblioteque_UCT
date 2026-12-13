@@ -142,7 +142,6 @@ CREATE TABLE IF NOT EXISTS utilisateur (
     mot_de_passe_hash  varchar(255) NOT NULL,         -- Argon2id, jamais en clair
     role               role_utilisateur NOT NULL DEFAULT 'LECTEUR',
     statut             statut_utilisateur NOT NULL DEFAULT 'ACTIF',
-    mfa_actif          boolean NOT NULL DEFAULT false,
     derniere_connexion timestamptz,
     cree_le            timestamptz NOT NULL DEFAULT now(),
     modifie_le         timestamptz NOT NULL DEFAULT now()
@@ -239,7 +238,7 @@ CREATE TABLE IF NOT EXISTS notice_genre (
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS exemplaire (
     id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    code_barre      varchar(30) NOT NULL UNIQUE,
+    code_exemplaire  varchar(30) NOT NULL UNIQUE,
     notice_id       uuid NOT NULL REFERENCES notice(id),
     statut          statut_exemplaire NOT NULL DEFAULT 'DISPONIBLE',
     etat            etat_exemplaire NOT NULL DEFAULT 'BON',
@@ -803,19 +802,19 @@ BEGIN
     ) INTO v_reserve_pour_lui;
 
     IF v_exemplaire.statut IN ('PERDU', 'RETIRE') THEN
-        RAISE EXCEPTION 'Exemplaire % hors fonds (statut %).', v_exemplaire.code_barre, v_exemplaire.statut
+        RAISE EXCEPTION 'Exemplaire % hors fonds (statut %).', v_exemplaire.code_exemplaire, v_exemplaire.statut
             USING ERRCODE = 'P0001';
     END IF;
     IF v_exemplaire.statut = 'A_REMETTRE_EN_ETAT' THEN
-        RAISE EXCEPTION 'Exemplaire % à remettre en état : prêt indisponible (RM-18).', v_exemplaire.code_barre
+        RAISE EXCEPTION 'Exemplaire % à remettre en état : prêt indisponible (RM-18).', v_exemplaire.code_exemplaire
             USING ERRCODE = 'P0001';
     END IF;
     IF EXISTS (SELECT 1 FROM pret p WHERE p.exemplaire_id = p_exemplaire_id AND p.statut = 'EN_COURS') THEN
-        RAISE EXCEPTION 'Un prêt est déjà ouvert sur l''exemplaire %.', v_exemplaire.code_barre
+        RAISE EXCEPTION 'Un prêt est déjà ouvert sur l''exemplaire %.', v_exemplaire.code_exemplaire
             USING ERRCODE = 'P0001';
     END IF;
     IF NOT fn_exemplaire_disponible(p_exemplaire_id) AND NOT v_reserve_pour_lui THEN
-        RAISE EXCEPTION 'Exemplaire % non disponible (statut %).', v_exemplaire.code_barre, v_exemplaire.statut
+        RAISE EXCEPTION 'Exemplaire % non disponible (statut %).', v_exemplaire.code_exemplaire, v_exemplaire.statut
             USING ERRCODE = 'P0001';
     END IF;
 END $$;
@@ -947,8 +946,8 @@ END $$;
 
 -- 6.6 Retour au comptoir : un seul scan, pas de carte.
 CREATE OR REPLACE FUNCTION fn_enregistrer_retour(
-    p_code_barre varchar,
-    p_acteur_id  uuid DEFAULT NULL,
+    p_code_exemplaire varchar,
+    p_acteur_id       uuid DEFAULT NULL,
     p_date_retour date DEFAULT current_date
 )
 RETURNS pret
@@ -960,12 +959,12 @@ BEGIN
     SELECT p.* INTO v_pret
     FROM pret p
     JOIN exemplaire e ON e.id = p.exemplaire_id
-    WHERE e.code_barre = p_code_barre
+    WHERE e.code_exemplaire = p_code_exemplaire
       AND p.statut = 'EN_COURS'
     FOR UPDATE OF p;
 
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'Aucun prêt en cours pour l''exemplaire %.', p_code_barre USING ERRCODE = 'P0001';
+        RAISE EXCEPTION 'Aucun prêt en cours pour l''exemplaire %.', p_code_exemplaire USING ERRCODE = 'P0001';
     END IF;
 
     IF p_acteur_id IS NOT NULL THEN
@@ -1104,7 +1103,7 @@ BEGIN
           AND e.statut = 'DISPONIBLE'
           AND NOT EXISTS (SELECT 1 FROM pret p WHERE p.exemplaire_id = e.id AND p.statut = 'EN_COURS')
           AND NOT EXISTS (SELECT 1 FROM reservation r WHERE r.exemplaire_id = e.id AND r.statut = 'PRETE')
-        ORDER BY e.code_barre
+        ORDER BY e.code_exemplaire
         LIMIT 1;
         EXIT WHEN v_ex IS NULL;
 
@@ -1591,7 +1590,7 @@ CREATE TRIGGER trg_40_parametre_audit
 DROP VIEW IF EXISTS vue_exemplaire;
 CREATE VIEW vue_exemplaire AS
 SELECT e.id,
-       e.code_barre,
+       e.code_exemplaire,
        e.notice_id,
        e.statut,
        e.etat,
@@ -1650,7 +1649,7 @@ SELECT p.id,
        a.email,
        a.type AS type_adherent,
        p.exemplaire_id,
-       e.code_barre,
+       e.code_exemplaire,
        e.notice_id,
        n.titre,
        p.agent_id,
@@ -1714,7 +1713,7 @@ SELECT r.id,
        r.date_demande,
        r.date_expiration,
        r.exemplaire_id,
-       e.code_barre,
+       e.code_exemplaire,
        CASE WHEN r.statut = 'PRETE'
             THEN greatest(0, extract(epoch FROM (r.date_expiration - now())) / 3600)::integer
             ELSE NULL END AS heures_restantes

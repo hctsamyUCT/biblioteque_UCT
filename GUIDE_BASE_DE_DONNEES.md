@@ -16,7 +16,7 @@ technique contredit le cahier des charges, **le cahier des charges fait foi**.
 - **Adhérent (`adherent`)** : dossier qui autorise une personne à emprunter. Un compte du
   personnel n'a pas besoin d'être un adhérent.
 - **Notice (`notice`)** : fiche descriptive d'un titre, par exemple *Les Misérables*.
-- **Exemplaire (`exemplaire`)** : une copie physique de ce titre, avec son propre code-barres.
+- **Exemplaire (`exemplaire`)** : une copie physique de ce titre, avec un code unique que le personnel peut saisir ou lire en scannant l’étiquette.
 - **Prêt (`pret`)** : l'historique d'une copie confiée à un adhérent.
 - **Réservation (`reservation`)** : une demande sur un titre, pas sur une copie précise.
 
@@ -148,7 +148,6 @@ le portail a un compte pouvant être relié à son dossier.
 | `mot_de_passe_hash` | Empreinte Argon2id | Permet de vérifier le mot de passe sans conserver le secret en clair. |
 | `role` | `LECTEUR` ou `BIBLIOTHECAIRE` | Permet au serveur d'appliquer les permissions (`NF-SEC-02`). |
 | `statut` | `ACTIF` | Permet de désactiver ou verrouiller un compte sans le supprimer. |
-| `mfa_actif` | `false` | Indique si l'authentification multifacteur est activée ; notamment requise pour l'admin. |
 | `derniere_connexion` | `2026-12-01 09:00+01` | Affiche la dernière connexion et aide à repérer une activité anormale. |
 | `cree_le` | Horodatage généré | Date de création du compte. |
 | `modifie_le` | Horodatage généré/actualisé | Date de la dernière modification du compte. |
@@ -216,7 +215,7 @@ localiser. Une notice peut donc avoir plusieurs exemplaires.
 | Colonne | Exemple | Pourquoi elle existe |
 |---|---|---|
 | `id` (PK) | UUID généré | Identifiant interne référencé par les prêts et les réservations servies. |
-| `code_barre` | `EX-0002` | Identifier la copie au scan ; unique pour ne pas confondre deux objets. |
+| `code_exemplaire` | `EX-0002` | Code unique de la copie. Le personnel peut le saisir ou le lire avec le scanner. |
 | `notice_id` (FK) | UUID de *Les Misérables* | Dire de quel titre cette copie est une version physique. |
 | `statut` | `DISPONIBLE` | Décrire l'état physique suivi pour la copie : disponible, à remettre en état, en transfert, perdu ou retiré. Un prêt ou une réservation ne modifie pas cette colonne ; ce n'est pas le statut « emprunté ». |
 | `etat` | `BON` | Décrire l'usure matérielle, indépendamment de la circulation. |

@@ -63,14 +63,14 @@ flowchart TD
     N --> E3["Copie EX-03<br/>Encore en rayon"]
 ```
 
-La **notice** est la fiche qui décrit l’édition. L’**exemplaire** est une copie physique, avec son propre code-barres. Quand le personnel scanne `EX-02`, l’application retrouve cette copie, puis suit `notice_id` pour afficher le titre. Il suffit de corriger la fiche `N42` pour corriger le titre affiché pour les trois copies.
+La **notice** est la fiche qui décrit l’édition. L’**exemplaire** est une copie physique. La base garde son code `EX-02` dans `code_exemplaire`. Quand le personnel scanne l’étiquette, le scanner lit cette valeur. Le personnel peut aussi la saisir à la main. L’application retrouve la copie, puis suit `notice_id` pour afficher le titre. Il suffit de corriger la fiche `N42` pour corriger le titre affiché pour les trois copies.
 
 Le bibliothécaire ouvre **d’abord le dossier `A17`**, puis scanne **la copie `EX-02`**. Le serveur a maintenant les deux informations nécessaires pour enregistrer le prêt.
 
 ```mermaid
 flowchart TD
     A["Dossier ouvert · A17<br/>Qui emprunte ? Lina"] --> C{"Le prêt est-il autorisé ?"}
-    E["Code-barres scanné · EX-02<br/>Quelle copie sort ?"] --> C
+    E["Code lu sur l’étiquette · EX-02<br/>Quelle copie sort ?"] --> C
     C -->|Oui| P["Créer pret P81<br/>Relier le dossier et la copie<br/>Enregistrer la date limite de retour"]
     C -->|Non| R["Expliquer le refus au comptoir"]
     P --> V["Le dossier de Lina affiche le prêt de la copie EX-02"]
@@ -81,12 +81,12 @@ Le serveur vérifie que le dossier est actif et valide, que Lina n’est pas sus
 | Ligne `pret P81` | Valeur dans l’exemple |
 |---|---|
 | `adherent_id` | `A17`, le dossier de Lina |
-| `exemplaire_id` | L’identifiant interne de la copie dont le code-barres est `EX-02` |
+| `exemplaire_id` | L’identifiant interne de la copie dont le code est `EX-02` |
 | `date_pret` et `date_echeance` | 1ᵉʳ décembre et retour attendu le 21 décembre |
 | `date_retour` et `statut` | Date de retour vide. Prêt `EN_COURS`. |
 | `agent_id` | Le compte du bibliothécaire qui enregistre le prêt |
 
-Lina repart avec le livre. **Le bibliothécaire a enregistré le prêt avec son propre compte**, donc Lina peut emprunter même si son accès au portail attend encore son activation. Quand l’application recherche les livres libres, elle voit le prêt en cours de `EX-02`. Elle peut compter `EX-03` comme libre tant que cette copie est prêtable, sans prêt en cours et sans mise de côté pour un lecteur. [Prêt et contrôles, F-CIR-01 à F-CIR-03](CAHIER_DES_CHARGES.md#L311) · [Calcul de la disponibilité et contrôles en base](database/schema.sql#L714)
+Lina repart avec le livre. **Le bibliothécaire a enregistré le prêt avec son propre compte**, donc Lina peut emprunter même si son accès au portail attend encore son activation. Quand l’application recherche les livres libres, elle voit le prêt en cours de `EX-02`. Elle peut compter `EX-03` comme libre tant que cette copie est prêtable, sans prêt en cours et sans mise de côté pour un lecteur. [Prêt et contrôles, F-CIR-01 à F-CIR-03](CAHIER_DES_CHARGES.md#L311) · [Calcul de la disponibilité et contrôles en base](database/schema.sql#L713)
 
 ## 2. Lina active son compte, consulte son prêt et réserve
 
@@ -106,7 +106,7 @@ flowchart TD
     C -->|Non| G["Le personnel peut renvoyer un lien pour U17"]
 ```
 
-Le dossier `A17` reste le même. Lui et tous ses prêts sont déjà reliés au compte par `adherent.utilisateur_id`. [Portail lecteur, F-LEC-01 à F-LEC-04](CAHIER_DES_CHARGES.md#L392) · [Lien entre dossier et compte](database/schema.sql#L157)
+Le dossier `A17` reste le même. Lui et tous ses prêts sont déjà reliés au compte par `adherent.utilisateur_id`. [Portail lecteur, F-LEC-01 à F-LEC-04](CAHIER_DES_CHARGES.md#L392) · [Lien entre dossier et compte](database/schema.sql#L156)
 
 ### 2.2 En ouvrant « Mes emprunts », Lina retrouve le prêt du comptoir
 
@@ -121,7 +121,7 @@ flowchart TD
     N --> V["Mes emprunts<br/>Les Misérables · à rendre le 21 décembre"]
 ```
 
-Le portail affiche les informations déjà enregistrées par le bibliothécaire. La date vient de `pret`, le titre de `notice`. [Mes emprunts, F-LEC-02](CAHIER_DES_CHARGES.md#L392) · [Lecture des prêts](database/schema.sql#L1635)
+Le portail affiche les informations déjà enregistrées par le bibliothécaire. La date vient de `pret`, le titre de `notice`. [Mes emprunts, F-LEC-02](CAHIER_DES_CHARGES.md#L392) · [Lecture des prêts](database/schema.sql#L1634)
 
 ### 2.3 Lina réserve un autre livre déjà emprunté
 
@@ -136,13 +136,13 @@ flowchart TD
     C -->|Non| F["Le portail affiche le motif du refus"]
 ```
 
-Dans `reservation R31`, l’état est `EN_ATTENTE`. Les champs `exemplaire_id` et `date_expiration` restent vides jusqu’à l’attribution d’une copie. La file sert les demandes dans l’ordre où elles arrivent. Une fois la copie mise de côté, Lina reçoit un message et peut venir la chercher pendant le délai affiché. Quand elle vient la prendre, le personnel enregistre un **nouveau prêt** pour cette copie et marque la réservation comme retirée. [F-RES-01 à F-RES-05, F-LEC-03, RM-10 et RM-11](CAHIER_DES_CHARGES.md) · [Tables de prêt et de réservation](database/schema.sql#L260)
+Dans `reservation R31`, l’état est `EN_ATTENTE`. Les champs `exemplaire_id` et `date_expiration` restent vides jusqu’à l’attribution d’une copie. La file sert les demandes dans l’ordre où elles arrivent. Une fois la copie mise de côté, Lina reçoit un message et peut venir la chercher pendant le délai affiché. Quand elle vient la prendre, le personnel enregistre un **nouveau prêt** pour cette copie et marque la réservation comme retirée. [F-RES-01 à F-RES-05, F-LEC-03, RM-10 et RM-11](CAHIER_DES_CHARGES.md) · [Tables de prêt et de réservation](database/schema.sql#L259)
 
 ## 3. Lina rapporte le livre au comptoir
 
 Entre-temps, Noé a emprunté l’autre copie disponible des *Misérables*, `EX-03`. `EX-01` est toujours mise de côté pour être remise en état. Samir puis Aya ont réservé l’édition `N42`. Samir est le premier dans la file.
 
-Le 22 décembre, Lina rend `EX-02`. Le bibliothécaire scanne le **livre**. Le code-barres suffit, car la base retrouve le seul prêt en cours de cette copie. Ce prêt contient déjà le dossier de Lina.
+Le 22 décembre, Lina rend `EX-02`. Le bibliothécaire scanne le **livre**. Le code lu sur l’étiquette suffit, car la base retrouve le seul prêt en cours de cette copie. Ce prêt contient déjà le dossier de Lina.
 
 ```mermaid
 flowchart TD
@@ -157,7 +157,7 @@ flowchart TD
 
 La même ligne `P81` passe de `EN_COURS` à `TERMINE` et reste dans l’historique de Lina. Le retour après la date prévue peut créer une sanction selon le barème de la bibliothèque. Avant le retour, le retard se voyait en comparant l’échéance à la date du jour, sans changer l’état du prêt.
 
-La demande de Samir passe à `PRETE`, reçoit le lien vers `EX-02` et une date limite de retrait. Avec le réglage de 48 heures, une copie mise de côté le 22 décembre à 10 h est à retirer avant le 24 à 10 h. Si Samir ne vient pas, la demande expire et la copie peut aller à Aya. [Retour, F-CIR-04 et F-CIR-06](CAHIER_DES_CHARGES.md#L311) · [File, F-RES-02 et F-RES-03](CAHIER_DES_CHARGES.md#L349) · [Retour et attribution en base](database/schema.sql#L917)
+La demande de Samir passe à `PRETE`, reçoit le lien vers `EX-02` et une date limite de retrait. Avec le réglage de 48 heures, une copie mise de côté le 22 décembre à 10 h est à retirer avant le 24 à 10 h. Si Samir ne vient pas, la demande expire et la copie peut aller à Aya. [Retour, F-CIR-04 et F-CIR-06](CAHIER_DES_CHARGES.md#L311) · [File, F-RES-02 et F-RES-03](CAHIER_DES_CHARGES.md#L349) · [Retour et attribution en base](database/schema.sql#L916)
 
 ### Les liens à retenir pour relire l’histoire
 
@@ -191,13 +191,13 @@ Une table regroupe des fiches du même type. Par exemple, chaque ligne de `pret`
 | `adherent` | Le dossier de Lina. Son nom, son numéro de bibliothèque, sa catégorie « Étudiante », la fin de validité de son adhésion et le lien vers son compte. |
 | `utilisateur` | Le compte qui lui permet de se connecter. Il utilise l’adresse e-mail donnée au comptoir. |
 | `notice` | La fiche d’une édition, avec par exemple le titre, le résumé et la cote. |
-| `exemplaire` | La copie physique, avec son code-barres, son emplacement et son état. |
+| `exemplaire` | La copie physique, avec son code d’exemplaire, son emplacement et son état. |
 | `pret` | Le dossier qui a emprunté, la copie emportée et les dates du prêt. |
 | `reservation` | Le dossier de la personne qui attend, la fiche du livre et la copie mise de côté lorsqu’elle est attribuée. |
 
 ### Une seule adresse e-mail pour Lina
 
-La même adresse sert à **recevoir les messages** de la bibliothèque et à **se connecter** au portail. Lina la donne une seule fois au comptoir. Le serveur inscrit cette même adresse dans son dossier et dans son compte. Si Lina change d’adresse, l’application doit mettre à jour les deux fiches ensemble. Le script actuel contient bien deux champs `email` et chacun a sa propre vérification de doublons. C’est donc à l’application de maintenir la même adresse dans les deux fiches. [Inscription et accès lecteur](CAHIER_DES_CHARGES.md#L292) · [Vérifications d’unicité dans la base](database/schema.sql#L414)
+La même adresse sert à **recevoir les messages** de la bibliothèque et à **se connecter** au portail. Lina la donne une seule fois au comptoir. Le serveur inscrit cette même adresse dans son dossier et dans son compte. Si Lina change d’adresse, l’application doit mettre à jour les deux fiches ensemble. Le script actuel contient bien deux champs `email` et chacun a sa propre vérification de doublons. C’est donc à l’application de maintenir la même adresse dans les deux fiches. [Inscription et accès lecteur](CAHIER_DES_CHARGES.md#L292) · [Vérifications d’unicité dans la base](database/schema.sql#L413)
 
 ### Une notice peut avoir plusieurs genres
 
@@ -210,19 +210,19 @@ Si le bibliothécaire coche **Roman** et **Historique** sur la fiche des *Misér
 | Cote de la fiche du livre | `843 HUG` | « Voici le repère à chercher sur l’étiquette. » Les copies de cette édition partagent la cote. |
 | Localisation d’une copie | Rayon A3, étagère 02 | « Voici où se trouve cette copie. » Si le personnel la déplace, il change son emplacement. La cote reste la même. |
 
-Au comptoir, le bibliothécaire scanne le **code-barres** pour reconnaître la copie exacte. [Catalogue, F-CAT-03 et F-CAT-04](CAHIER_DES_CHARGES.md#L280) · [Fiche et copie dans la base](database/schema.sql#L181)
+Au comptoir, le bibliothécaire scanne le **code-barres** pour reconnaître la copie exacte. [Catalogue, F-CAT-03 et F-CAT-04](CAHIER_DES_CHARGES.md#L280) · [Fiche et copie dans la base](database/schema.sql#L180)
 
 ### Un livre à remettre en état et un prix facultatif
 
 Si la couverture d’`EX-01` se détache, le personnel peut la mettre de côté pour la consolider. Le statut **« À remettre en état »** et le code `A_REMETTRE_EN_ETAT` du cahier et de la base signifient que cette copie ne peut être prêtée ni attribuée à une réservation le temps de l’intervention. La file d’attente de l’édition reste ouverte selon les règles de réservation. [RM-18](CAHIER_DES_CHARGES.md#L485)
 
-Le prix est **facultatif**. Si personne ne connaît le prix de la copie, le champ reste vide (`NULL` dans la base) et le bibliothécaire peut enregistrer la copie. Un champ vide signifie « prix inconnu ». `0` signifie que la valeur renseignée est zéro. [Champ prix de l’exemplaire](database/schema.sql#L240)
+Le prix est **facultatif**. Si personne ne connaît le prix de la copie, le champ reste vide (`NULL` dans la base) et le bibliothécaire peut enregistrer la copie. Un champ vide signifie « prix inconnu ». `0` signifie que la valeur renseignée est zéro. [Champ prix de l’exemplaire](database/schema.sql#L239)
 
 ### Ce que contient la colonne de recherche
 
 Quand le personnel enregistre le titre *Les Misérables*, la base prépare une petite fiche de mots pour la recherche. Elle part du titre, du sous-titre, du résumé et de la cote. Dans `notice.recherche`, ces mots sont enregistrés sous une forme raccourcie, sans accents, avec un repère indiquant leur importance. Par exemple, pour *Les Misérables*, on peut lire l’idée ainsi : **« miserabl », mot du titre, priorité forte**. La colonne a un format prévu pour la recherche (`tsvector` dans PostgreSQL). Personne ne remplit cette colonne au comptoir.
 
-Quand Lina tape « miserables », le catalogue doit préparer sa saisie de la même façon, puis la comparer aux mots déjà préparés pour les fiches. Cela permet de retrouver *Les Misérables*. Le script prépare et indexe déjà la colonne. L’écran de recherche et l’envoi de la recherche à la base font partie de l’application. [Recherche du catalogue, F-CAT-04](CAHIER_DES_CHARGES.md#L283) · [Préparation des mots dans la base](database/schema.sql#L1427)
+Quand Lina tape « miserables », le catalogue doit préparer sa saisie de la même façon, puis la comparer aux mots déjà préparés pour les fiches. Cela permet de retrouver *Les Misérables*. Le script prépare et indexe déjà la colonne. L’écran de recherche et l’envoi de la recherche à la base font partie de l’application. [Recherche du catalogue, F-CAT-04](CAHIER_DES_CHARGES.md#L283) · [Préparation des mots dans la base](database/schema.sql#L1426)
 
 ### Désactiver un dossier et masquer l’identité de l’adhérent
 
@@ -252,10 +252,10 @@ Les colonnes détaillées restent consultables dans le [guide technique](GUIDE_B
 | **Pourquoi deux fiches pour Lina ?** | « Le dossier garde les emprunts, la carte et la validité. Le compte donne accès au portail. Dès l’inscription, les deux sont reliés. » |
 | **Elle peut partir avec un livre avant de cliquer sur l’e-mail ?** | « Oui, si les règles de prêt sont remplies. Le bibliothécaire enregistre le prêt avec son compte. Lina active ensuite le sien pour consulter ou réserver en ligne. » |
 | **D’où vient le numéro de carte ?** | « Le serveur fabrique le numéro de bibliothèque à l’inscription. La base empêche les doublons. La carte étudiante sert à vérifier qu’elle est étudiante. » |
-| **Pourquoi une notice et des exemplaires ?** | « Je décris une édition une fois et j’identifie chaque objet avec son code-barres. Deux personnes peuvent prendre le même roman en empruntant deux copies différentes. » |
+| **Pourquoi une notice et des exemplaires ?** | « Je décris une édition une fois et j’identifie chaque objet avec son code d’exemplaire. Deux personnes peuvent prendre le même roman en empruntant deux copies différentes. » |
 | **Où se trouve l’information sur l’emprunt ?** | « Dans une ligne de la table prêt. Elle garde le lien vers le dossier, la copie et les dates. Le titre vient de la fiche du catalogue liée à cette copie. » |
 | **Pourquoi la date limite est-elle enregistrée ?** | « Lina garde la date promise le jour de son emprunt même si les règles changent ensuite. Pour savoir si elle est en retard, on compare les dates. » |
-| **Pourquoi le code-barres suffit-il au retour ?** | « Une copie a au plus un prêt en cours. Quand je scanne la copie, je retrouve ce prêt et je complète la date de retour sur la même ligne. » |
+| **Pourquoi le code d’exemplaire suffit-il au retour ?** | « Une copie a au plus un prêt en cours. Quand je scanne la copie, je retrouve ce prêt et je complète la date de retour sur la même ligne. » |
 | **Quelle est la différence entre réserver et emprunter ?** | « Je réserve une édition pour entrer dans sa file. Au retrait, j’emprunte l’objet mis de côté pour moi. La demande peut expirer avant qu’un livre sorte. » |
 | **Pourquoi une table pour les réglages ?** | « L’administration peut changer une durée ou un quota avant un nouveau prêt. Les dates limites déjà données restent enregistrées. » |
 | **Que se passe-t-il si deux agents prêtent la même copie ?** | « La base interdit deux prêts en cours sur la même copie. Le serveur explique le refus de la deuxième demande. » |
@@ -263,7 +263,7 @@ Les colonnes détaillées restent consultables dans le [guide technique](GUIDE_B
 
 ## 6. Ce qu’on peut affirmer sur le script
 
-**Dans la base aujourd’hui.** La base prévoit déjà un lien entre les tables `adherent` et `utilisateur`. La base impose l’unicité du numéro de bibliothèque et du code-barres. Elle interdit deux prêts en cours sur une copie et deux réservations actives pour le même dossier et la même notice. Le script sait clôturer un prêt, calculer le retard et préparer un message lorsqu’une copie est attribuée. Un message inscrit dans `notification` attend encore qu’un service l’envoie. [Tables](database/schema.sql#L139) · [Unicité](database/schema.sql#L414) · [Retour et attribution](database/schema.sql#L917)
+**Dans la base aujourd’hui.** La base prévoit déjà un lien entre les tables `adherent` et `utilisateur`. La base impose l’unicité du numéro de bibliothèque et du code d’exemplaire. Elle interdit deux prêts en cours sur une copie et deux réservations actives pour le même dossier et la même notice. Le script sait clôturer un prêt, calculer le retard et préparer un message lorsqu’une copie est attribuée. Un message inscrit dans `notification` attend encore qu’un service l’envoie. [Tables](database/schema.sql#L139) · [Unicité](database/schema.sql#L413) · [Retour et attribution](database/schema.sql#L916)
 
 **Décision pour l’application.** À chaque nouvelle inscription au comptoir, le serveur créera le dossier et le compte lecteur ensemble. Il demandera l’envoi de l’e-mail dès que les deux fiches seront enregistrées. Le lien ouvrira l’accès au compte existant après le choix du mot de passe. Le serveur vérifiera aussi que chaque lecteur connecté accède à son propre dossier. [F-ADH-01, F-LEC-01 à F-LEC-04 et F-RES-01](CAHIER_DES_CHARGES.md)
 
