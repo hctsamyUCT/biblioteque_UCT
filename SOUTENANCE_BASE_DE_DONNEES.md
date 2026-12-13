@@ -1,258 +1,232 @@
-# La bibliothèque UCT, du livre en rayon à la base de données
+# La bibliothèque UCT racontée à travers le parcours de Lina
 
-**L’idée à expliquer en premier.** La notice décrit une édition. L’exemplaire identifie une copie. Le prêt mémorise qui a pris cette copie. La réservation mémorise qui attend une copie de cette édition.
+Lina vient emprunter *Les Misérables* pour la première fois. Le bibliothécaire l’inscrit, ouvre son dossier et scanne le livre qu’elle emporte. Plus tard, Lina active son compte depuis un e-mail. Elle peut alors voir son prêt et réserver un autre livre depuis son téléphone.
 
-| Pour le groupe | Pour la soutenance |
-|---|---|
-| [Comprendre la notice et l’exemplaire](#1-une-notice-trois-exemplaires) | [Répondre aux questions du professeur](#5-les-questions-du-professeur) |
-| [Suivre les actions de Lina](#2-de-linscription-au-retour) | [Distinguer ce que le SQL garantit et ce qui reste à intégrer](#6-ce-quon-peut-affirmer-sur-le-script) |
-| [Expliquer les 17 tables et leurs colonnes](#4-les-17-tables-et-leurs-colonnes) | [Conclure sur le choix du modèle](#7-pourquoi-ce-modèle-convient-à-la-bibliothèque-uct) |
-
-Lina, Noé, Samir et Aya sont fictifs. `N42`, `A17`, `P81` et `R21` sont des identifiants abrégés pour les schémas. La base utilise des UUID pour ces lignes. Les règles métier viennent du [cahier des charges](CAHIER_DES_CHARGES.md), les relations du [MCD](MCD.md) et les comportements techniques du [script PostgreSQL](database/schema.sql). Ce document reprend le scénario du [guide d’origine](GUIDE_BASE_DE_DONNEES.md) sous une forme adaptée à l’oral.
-
-## 1. Une notice, trois exemplaires
-
-```text
-CATALOGUE                            RAYON ET COMPTOIR
-
-                               ┌───► exemplaire EX-01 · en réparation
-notice N42 · Les Misérables ────┼───► exemplaire EX-02 · prêté à Lina
-ISBN, titre, éditeur, résumé    └───► exemplaire EX-03 · libre en rayon
-
-1 fiche descriptive                   3 objets identifiables
-                                     1 copie libre à cet instant
-```
-
-Chaque copie porte `notice_id = N42`. Le chemin inverse permet de lire le titre d’un livre à partir de son code-barres.
-
-```mermaid
-erDiagram
-    NOTICE ||--o{ EXEMPLAIRE : "décrit"
-    EXEMPLAIRE ||--o{ PRET : "a pour historique"
-    ADHERENT ||--o{ PRET : "emprunte"
-    NOTICE ||--o{ RESERVATION : "constitue la file"
-    ADHERENT ||--o{ RESERVATION : "demande"
-    EXEMPLAIRE |o--o{ RESERVATION : "peut être affecté"
-    UTILISATEUR |o--o| ADHERENT : "peut ouvrir le portail"
-```
-
-`||` veut dire exactement un, `o|` zéro ou un et `o{` zéro à plusieurs. Un exemplaire a une seule notice. Une notice peut attendre sa première livraison. Un exemplaire peut avoir beaucoup de prêts **successifs**, avec **au plus un prêt actif** (`F-CAT-03`, §12.5).
-
-### Ce qu’un nombre seul fait perdre
-
-| Conception | Ce que je peux dire au comptoir | Ce que ça implique |
-|---|---|---|
-| Une fiche avec `stock_disponible = 1` | « Il reste une copie. » | Le nombre, seul, ne donne ni son code-barres, ni le rayon, ni l’historique de la copie réparée. |
-| Une ligne complète par copie dans une seule table | « Je scanne `EX-03`. » | Trois copies répètent le titre, le résumé et l’éditeur. Une correction doit toucher trois lignes. Une fiche sans copie devient difficile à représenter avec ce découpage. |
-| Une `notice` et trois `exemplaire` | « Je scanne `EX-03`, et le titre m’est donné par `N42`. » | La description se corrige une fois. La réparation cible une copie. Les prêts restent rattachés au bon objet. |
-
-```mermaid
-flowchart LR
-    E["exemplaire<br/>Statut physique DISPONIBLE"] --> V{"La copie est-elle libre ?"}
-    P["pret<br/>Chercher un prêt EN_COURS"] --> V
-    R["reservation<br/>Chercher une affectation PRETE"] --> V
-    V -->|Aucun des deux| O["Compter cette copie comme libre"]
-    V -->|Prêt ou mise de côté| N["Copie indisponible au public"]
-```
-
-On applique le calcul aux exemplaires physiquement `DISPONIBLE`. Une copie `EN_REPARATION`, `EN_TRANSFERT`, `PERDU` ou `RETIRE` est écartée. Une copie mise de côté peut être prêtée au lecteur auquel elle est affectée, sous réserve de son éligibilité. Un prêt ordinaire laisse le statut physique de la copie tel quel. [Calcul de disponibilité](database/schema.sql#L716) · [Vue du catalogue](database/schema.sql#L1654)
-
-> **Phrase pour le prof.** « Avec un compteur, je connais une quantité. Avec un exemplaire par objet, je peux scanner la bonne copie, la suivre au comptoir et retrouver qui l’a empruntée. Je compte ensuite les copies réellement libres à partir des prêts, des mises de côté et de l’état du fonds. »
-
-## 2. De l’inscription au retour
-
-Une **lecture** consulte une ligne. Une **création** ajoute une ligne. Une **mise à jour** complète une ligne existante. Les liens font circuler l’information par les identifiants. Par exemple, `pret.adherent_id` permet d’aller chercher la carte dans `adherent`.
-
-### A. Le personnel prépare le rayon et inscrit Lina
-
-```mermaid
-flowchart LR
-    B["Bibliothécaire"] -->|Crée la fiche| N["notice N42<br/>Les Misérables"]
-    A["auteur<br/>Victor Hugo"] --- NA["notice_auteur"] --- N
-    G["genre<br/>Roman"] --- NG["notice_genre"] --- N
-    N -->|notice_id| X["exemplaire<br/>EX-01, EX-02, EX-03"]
-    B -->|Inscrit Lina et attribue une carte| D["adherent A17<br/>Carte C-2026-0142"]
-    U["utilisateur<br/>Compte portail de Lina"] -.->|Lien facultatif| D
-```
-
-1. Une fiche `notice` et trois lignes `exemplaire` entrent au catalogue. On réutilise Victor Hugo et le genre Roman s’ils existent. On ajoute un lien dans `notice_auteur` et un dans `notice_genre`.
-2. Le personnel saisit les informations de Lina. Le serveur doit générer son numéro de carte et PostgreSQL en impose l’unicité. `adherent.type = ETUDIANT` donne accès aux règles étudiantes. Aucun prêt n’existe encore.
-3. Si Lina utilise le portail, le compte `utilisateur` peut être relié par `adherent.utilisateur_id`. Le serveur vérifie le mot de passe à partir de son empreinte et contrôle le rôle. L’inscription est faite par le personnel. La procédure d’activation du compte lecteur reste à définir.
-
-**Pour situer les droits.** `LECTEUR` est un rôle d’accès au site. `ETUDIANT` est un type de dossier qui détermine des règles de prêt. Un membre du personnel peut avoir uniquement un compte. L’invité consulte le catalogue sans compte. [Cahier §4, `F-CAT-01`, `F-CAT-03`, `F-ADH-01`, `F-ADM-01`, `RM-16`](CAHIER_DES_CHARGES.md)
-
-### B. Lina prend `EX-02` au comptoir
+**Comment lire les schémas.** Une flèche montre ce qui se passe ensuite ou indique l’information utilisée à l’étape suivante. Une table est un ensemble de fiches. Chaque fiche occupe une ligne dans la base. L’écran envoie la demande au serveur, le serveur vérifie les droits et la base conserve ou retrouve les lignes.
 
 ```mermaid
 flowchart TD
-    C["Carte C-2026-0142"] --> A["adherent A17"]
-    CB["Scan EX-02"] --> E["exemplaire EX-02"]
-    A --> V{"Le prêt est-il autorisé ?"}
-    E --> V
-    L["Lire pret, sanction,<br/>reservation et parametre"] --> V
-    V -->|Refus| F["Message au comptoir<br/>Aucun prêt ajouté"]
-    V -->|Accord| H["Calculer l’échéance<br/>parametre et jour_fermeture"]
-    H --> P["Créer pret P81<br/>A17, EX-02, échéance, agent"]
-    P --> J["Ajouter une trace<br/>journal_audit"]
-    P --> D["Recalculer à la lecture<br/>EX-02 est pris"]
+    A["Lina arrive au comptoir"] --> B["Le bibliothécaire inscrit Lina"]
+    B --> C["Il ouvre son dossier et enregistre le prêt"]
+    B --> D["L’application envoie un e-mail d’activation"]
+    D --> E["Lina active son compte chez elle"]
+    C --> F["Le prêt est visible dans son dossier"]
+    E --> G["Lina retrouve son prêt en ligne et peut réserver"]
+    F --> G
 ```
 
-Le diagramme montre les dépendances de l’opération. Le trigger actuel calcule l’échéance lorsqu’elle est omise, puis appelle le contrôle d’éligibilité avant l’écriture. Le cas illustré utilise la durée SQL de **14 jours ouvrés**, avec samedi et dimanche fermés et aucune fermeture exceptionnelle dans la période.
+Dans l’histoire, l’e-mail part après l’enregistrement de l’inscription. Le prêt au comptoir peut avoir lieu pendant que le compte de Lina attend son activation.
 
-| Donnée inscrite dans `pret P81` | Exemple lisible au comptoir |
-|---|---|
-| `adherent_id` et `exemplaire_id` | Dossier `A17` et copie `EX-02` |
-| `date_pret` et `date_echeance` | 1ᵉʳ décembre 2026 → 21 décembre 2026 |
-| `date_retour`, `statut`, `nb_prolongations` | Vide, `EN_COURS`, `0` |
-| `agent_id` | Identifiant du compte du bibliothécaire |
+- [Suivre l’histoire de Lina](#1-lina-arrive-au-comptoir)
+- [Relire les 17 tables](#4-les-17-tables-et-leurs-colonnes)
+- [Préparer les questions de la soutenance](#5-les-questions-du-professeur)
+- [Distinguer le scénario prévu du script actuel](#6-ce-quon-peut-affirmer-sur-le-script)
 
-**Les sept questions du comptoir**, dans l’ordre demandé par `F-CIR-02`.
+Lina, Noé, Samir et Aya sont fictifs. `A17`, `U17`, `N42` et `P81` sont des raccourcis pour lire les schémas. En base, ces fiches ont des identifiants techniques appelés UUID. `C-2026-0142` et `EX-02` représentent les codes que le personnel peut lire ou scanner. [Cahier des charges](CAHIER_DES_CHARGES.md) · [Modèle de données](MCD.md) · [Script de la base](database/schema.sql)
 
-```text
-1 Dossier actif ? → 2 Adhésion valide ? → 3 Aucune suspension ?
-→ 4 Place dans le quota ? → 5 Aucun retard bloquant ?
-→ 6 Copie prêtable ? → 7 Aucun autre prêt actif sur la copie ?
-```
+## 1. Lina arrive au comptoir
 
-Exemple de refus. Lina possède déjà trois prêts actifs. Avec le quota étudiant de trois, le système indique « quota atteint » et ne crée aucune ligne `pret`. `F-CIR-01`, `F-CIR-02`, `F-CIR-03`, `RM-01`, `RM-04`, `RM-08`, `RM-13`. [Contrôle et création du prêt](database/schema.sql#L742)
+### 1.1 Le bibliothécaire l’inscrit une seule fois
 
-### C. Samir et Aya réservent quand les copies libres sont épuisées
+Le bibliothécaire est déjà connecté avec son **propre compte**. Il cherche Lina par son nom ou son e-mail. Comme elle vient pour la première fois, il lui ouvre un dossier. Elle montre sa **carte étudiante** pour justifier qu’elle est étudiante. Le bibliothécaire renseigne son nom, son prénom, son e-mail, son type « Étudiante » et la date de fin de validité de l’adhésion. Il peut aussi renseigner son téléphone et sa filière. Le modèle actuel ne collecte ni l’INE ni le numéro de dossier de la scolarité.
 
-Après le prêt de Lina, Noé emprunte `EX-03`. `EX-01` est toujours en réparation. Samir réserve la notice à 14 h, puis Aya à 14 h 05. Chacun obtient une ligne `reservation` avec `notice_id = N42`, son `adherent_id`, son heure et `statut = EN_ATTENTE`. `exemplaire_id` et `date_expiration` sont encore vides.
+Quand le bibliothécaire clique sur **« Enregistrer »**, le serveur enregistre ensemble les deux fiches suivantes. Il déclenche l’envoi de l’e-mail après la réussite de l’inscription.
 
-```text
-Les Misérables · 0 copie libre
-
-14 h 00  Samir · R21 ───► 1er en attente
-14 h 05  Aya   · R22 ───► 2e en attente
-
-Tri par date_demande, puis id en cas d’égalité.
-Le rang affiché est obtenu à la lecture de la file.
-```
-
-Même couple lecteur–notice, une seule réservation active. Le quota par lecteur vaut trois par défaut. La file concerne cette édition. Une copie de cette notice lui sera affectée lorsque le système sert la file. `F-RES-01`, `F-RES-05`, `RM-10`. [Index et garanties](database/schema.sql#L429) · [Calcul du rang](database/schema.sql#L1740)
-
-### D. Lina rend `EX-02`. La ligne de prêt reste en base
+| Fiche créée | Ce qu’elle contient pour Lina | À quoi elle sert |
+|---|---|---|
+| Dossier `adherent A17` | Nom, coordonnées, type `ETUDIANT`, date de validité, numéro de bibliothèque et lien vers `U17` | Le personnel l’ouvre pour prêter un livre et suivre les emprunts. |
+| Compte `utilisateur U17` | E-mail, rôle `LECTEUR`, accès en attente d’activation | Lina s’en servira pour se connecter au portail. |
 
 ```mermaid
 flowchart TD
-    S["Scan du code-barres EX-02"] --> P["Retrouver pret P81<br/>et le verrouiller pour la clôture"]
-    P --> R["Mettre à jour P81<br/>TERMINE, retour le 22 décembre"]
-    R --> J["journal_audit<br/>Trace de la clôture"]
-    R --> T{"Retour après l’échéance ?"}
-    T -->|Oui| SA["Créer sanction pour Lina<br/>et notification de sanction"]
-    T -->|Non| F{"Une demande attend N42 ?"}
-    SA --> F
-    F -->|Oui| Q["reservation R21 devient PRETE<br/>EX-02 est mis de côté pour Samir"]
-    Q --> N["notification<br/>Avertir Samir du retrait"]
-    F -->|Non| L["EX-02 peut redevenir libre<br/>si le statut physique le permet"]
+    A["Lina présente sa carte étudiante"] --> B["Le bibliothécaire remplit puis enregistre le formulaire"]
+    B --> C["Le serveur attribue le numéro de bibliothèque C-2026-0142"]
+    C --> D["Il enregistre le dossier A17 et le compte U17 ensemble"]
+    D --> E["Dossier A17<br/>Ouvert au comptoir"]
+    D --> F["Compte U17<br/>Accès en attente d’activation"]
+    E -->|Le dossier garde le numéro interne du compte| F
+    D --> G["L’application envoie le lien d’activation à Lina"]
 ```
 
-L’échéance était le 21 décembre, le retour le 22. Le système constate **un jour de retard** et applique le barème de suspension (`RM-09`). Dans cet exemple, seul `EX-02` se libère. La file l’affecte à Samir, qui conserve **48 h** pour venir le retirer (`RM-11`). Si l’affectation a lieu le 22 décembre à 10 h, la limite est le 24 à 10 h. La copie reste indisponible au public pendant la mise de côté.
+**D’où vient le numéro de carte ?** Quand le bibliothécaire clique sur « Enregistrer », le serveur génère le numéro de bibliothèque, par exemple `C-2026-0142`, et l’enregistre dans `adherent.numero_carte`. PostgreSQL garantit que ce numéro appartient à un seul dossier. La carte étudiante sert à vérifier la situation de Lina. Son numéro et le numéro de bibliothèque ont chacun leur usage. Le cahier ne prévoit pas encore de lien permettant de scanner directement la carte étudiante. Au comptoir, le personnel peut retrouver Lina par son nom ou son e-mail. Un éventuel QR code de la bibliothèque contiendrait `C-2026-0142`.
 
-```text
-Samir vient       → créer un nouveau pret pour Samir et EX-02
-                  → passer R21 de PRETE à RETIREE
+Dès la fin de l’inscription, Lina est **adhérente**. Son dossier est actif pour le comptoir sous réserve des règles de prêt. Son compte de connexion existe déjà et attend son activation. Aucun emprunt n’a encore été enregistré. [Inscription et recherche, F-ADH-01 et F-ADH-02](CAHIER_DES_CHARGES.md#L292) · [Validité de l’adhésion, RM-16](CAHIER_DES_CHARGES.md#L462) · [Tables et unicité du numéro](database/schema.sql#L139)
 
-Samir ne vient pas → le traitement d’expiration passe R21 à EXPIREE
-                   → réexamine la file et, si EX-02 est libre, l’affecte à Aya
+### 1.2 Le bibliothécaire ouvre le dossier et scanne la copie
+
+Lina choisit *Les Misérables*. Le catalogue connaît déjà ce titre, sa description et les copies présentes à la bibliothèque.
+
+```mermaid
+flowchart TD
+    N["Fiche du catalogue · notice N42<br/>Les Misérables, une édition"] --> E1["Copie EX-01<br/>En réparation"]
+    N --> E2["Copie EX-02<br/>Lina l’apporte au comptoir"]
+    N --> E3["Copie EX-03<br/>Encore en rayon"]
 ```
 
-**Deux scans du même retour.** La fonction verrouille le prêt actif. Une fois la clôture réussie, un nouveau scan ne retrouve plus de prêt en cours. [Retour au comptoir `F-CIR-04`](database/schema.sql#L950) · [Attribution et alerte `F-RES-02`](database/schema.sql#L1082) · [Expiration `F-RES-03`](database/schema.sql#L1174)
+La **notice** est la fiche qui décrit l’édition. L’**exemplaire** est une copie physique, avec son propre code-barres. Quand le personnel scanne `EX-02`, l’application retrouve cette copie, puis suit `notice_id` pour afficher le titre. Il suffit de corriger la fiche `N42` pour corriger le titre affiché pour les trois copies.
 
-### E. Les variantes à connaître
+Le bibliothécaire ouvre **d’abord le dossier `A17`**, puis scanne **la copie `EX-02`**. Le serveur a maintenant les deux informations nécessaires pour enregistrer le prêt.
 
-| Situation | La base lit | La base écrit |
-|---|---|---|
-| Lina demande une prolongation avant l’échéance | `pret`, `exemplaire`, `reservation`, `parametre`, `jour_fermeture` | Échéance et `nb_prolongations` du même prêt, puis audit. Avec les réglages initiaux, une seule prolongation de sept jours ouvrés dans le SQL. Une réservation active sur le titre bloque l’opération (`RM-07`, `RM-12`). |
-| La date d’échéance est dépassée et la copie est encore dehors | `pret.date_echeance` et `pret.statut` | Le simple passage du temps ne modifie pas `pret`. `vue_pret` affiche le retard. Le traitement d’alertes peut créer une relance dans `notification` (`F-CIR-06`, `RM-15`). |
-| Le personnel déclare `EX-02` perdu pendant le prêt | `pret`, `exemplaire` | Le prêt est clôturé en `PERDU` avec une date de clôture dans `date_retour`, la copie passe à `PERDU` et une notification est mise en file. La sanction pour perte prévue par `F-CIR-09` reste à intégrer dans le parcours. |
-| L’administration ferme exceptionnellement un jour | `parametre` pour les fermetures hebdomadaires | Une ligne `jour_fermeture`. Le calcul d’une nouvelle échéance en tient compte (`F-ADM-07`, `RM-13`). |
-| L’administration change la durée étudiante | `parametre`, compte de l’agent | Une ligne `parametre` est mise à jour et l’audit reçoit une ligne. Une échéance déjà enregistrée reste valable (`F-ADM-03`). |
-| Le traitement de nuit prépare le tableau de bord | `pret`, `reservation` | Une ligne `stat_jour` est créée ou recalculée pour la date. Les KPI instantanés ont aussi leur propre vue (§13). |
-| La file accumule au moins deux réservations actives et aucune copie libre | `reservation`, `exemplaire`, prêts et affectations, suggestions existantes | Le traitement peut ouvrir une `suggestion_acquisition`. Une commande validée et une copie réellement reçue sont deux étapes séparées (`F-INN-03`). |
+```mermaid
+flowchart TD
+    A["Dossier ouvert · A17<br/>Qui emprunte ? Lina"] --> C{"Le prêt est-il autorisé ?"}
+    E["Code-barres scanné · EX-02<br/>Quelle copie sort ?"] --> C
+    C -->|Oui| P["Créer pret P81<br/>Relier le dossier et la copie<br/>Enregistrer la date limite de retour"]
+    C -->|Non| R["Expliquer le refus au comptoir"]
+    P --> V["Le dossier de Lina affiche le prêt de la copie EX-02"]
+```
 
-### Combien de suppressions pour ces parcours ? Zéro ligne métier effacée
+Le serveur vérifie que le dossier est actif et valide, que Lina n’est pas suspendue, que son quota lui laisse une place et qu’aucun retard ne bloque le prêt. Il vérifie aussi que la copie est prêtable et qu’elle n’a pas déjà de prêt en cours. La durée et le nombre maximum de prêts en cours viennent des réglages étudiants dans `parametre`. Par exemple, avec une limite de trois prêts, le serveur en autorise un nouveau si Lina en a moins de trois et remplit les autres conditions. Si le prêt est permis, le serveur enregistre cette nouvelle ligne.
 
-| Geste du personnel ou du lecteur | Ce qui arrive à la ligne |
+| Ligne `pret P81` | Valeur dans l’exemple |
 |---|---|
-| Rendre un livre | `pret` passe à `TERMINE`. |
-| Annuler une demande | `reservation` passe à `ANNULEE`. Le parcours doit gérer la remise en file si une copie était affectée. |
-| Retirer une copie | `exemplaire` passe à `RETIRE`. L’historique de ses prêts reste consultable. |
-| Archiver un titre | `notice` passe à `ARCHIVE` après le contrôle métier des prêts et réservations. |
-| Désactiver un compte ou un dossier | `utilisateur` ou `adherent` passe à `INACTIF` selon l’objet visé. |
-| Appliquer la politique de conservation | Les données nominatives doivent être anonymisées en gardant les liens utiles à l’historique. Voir les limites de l’implémentation au §6. |
+| `adherent_id` | `A17`, le dossier de Lina |
+| `exemplaire_id` | L’identifiant interne de la copie dont le code-barres est `EX-02` |
+| `date_pret` et `date_echeance` | 1ᵉʳ décembre et retour attendu le 21 décembre |
+| `date_retour` et `statut` | Date de retour vide. Prêt `EN_COURS`. |
+| `agent_id` | Le compte du bibliothécaire qui enregistre le prêt |
 
-Le SQL refuse explicitement la suppression sur **six tables** (`adherent`, `notice`, `exemplaire`, `pret`, `sanction`, `notification`) et protège séparément `journal_audit` contre suppression et modification. La règle métier couvre aussi les autres parcours. Les privilèges du rôle applicatif figurent dans une annexe commentée du script. [`F-CAT-07`, `F-ADH-05`, `F-ADH-08`, `RM-17`](CAHIER_DES_CHARGES.md) · [Protections du SQL](database/schema.sql#L1562)
+Lina repart avec le livre. **Le bibliothécaire a enregistré le prêt avec son propre compte**, donc Lina peut emprunter même si son accès au portail attend encore son activation. Quand l’application recherche les livres libres, elle voit le prêt en cours de `EX-02`. Elle peut compter `EX-03` comme libre tant que cette copie est prêtable, sans prêt en cours et sans mise de côté pour un lecteur. [Prêt et contrôles, F-CIR-01 à F-CIR-03](CAHIER_DES_CHARGES.md#L311) · [Calcul de la disponibilité et contrôles en base](database/schema.sql#L716)
 
-## 3. Comment la base reconstitue un écran
+## 2. Lina active son compte, consulte son prêt et réserve
+
+### 2.1 Le lien dans l’e-mail ouvre l’accès au portail
+
+L’e-mail est envoyé à l’adresse saisie à l’inscription. Il contient un bouton **« Activer mon compte »**. Le lien fonctionne pendant un temps limité et une seule fois. Quand Lina clique, le serveur vérifie le lien envoyé à son adresse. Elle choisit son mot de passe et le serveur active le **compte `U17` déjà créé**. En cas de lien expiré ou d’e-mail non reçu, le personnel peut déclencher un nouvel envoi pour le même dossier. L’envoi et le renvoi font partie du parcours à intégrer dans l’application.
+
+Quand Lina choisit son mot de passe, le serveur en garde une version protégée pour pouvoir le vérifier à la prochaine connexion. Le champ qui conserve cette version s’appelle `mot_de_passe_hash` dans le script.
+
+```mermaid
+flowchart TD
+    A["E-mail reçu par Lina"] --> B["Lina clique sur Activer mon compte"]
+    B --> C{"Le lien est-il encore utilisable ?"}
+    C -->|Oui| D["Lina choisit son mot de passe"]
+    D --> E["Le serveur active le compte U17"]
+    E --> F["Lina peut se connecter au portail"]
+    C -->|Non| G["Le personnel peut renvoyer un lien pour U17"]
+```
+
+Le dossier `A17` reste le même. Lui et tous ses prêts sont déjà reliés au compte par `adherent.utilisateur_id`. [Portail lecteur, F-LEC-01 à F-LEC-04](CAHIER_DES_CHARGES.md#L392) · [Lien entre dossier et compte](database/schema.sql#L157)
+
+### 2.2 En ouvrant « Mes emprunts », Lina retrouve le prêt du comptoir
+
+Après la connexion, le serveur part du compte reconnu `U17`. Il retrouve le dossier qui pointe vers ce compte, puis les prêts liés à ce dossier. Pour chaque prêt, il récupère aussi la copie et le titre. Le serveur utilise le dossier associé au compte connecté et contrôle que Lina voit seulement ses propres informations.
+
+```mermaid
+flowchart TD
+    U["Compte connecté · utilisateur U17"] -->|Chercher le dossier associé| A["Dossier · adherent A17"]
+    A -->|Chercher les prêts de A17| P["Prêt · pret P81<br/>Échéance le 21 décembre"]
+    P -->|Retrouver la copie du prêt| E["Copie · exemplaire EX-02"]
+    E -->|Retrouver la fiche de la copie| N["Notice N42 · Les Misérables"]
+    N --> V["Mes emprunts<br/>Les Misérables · à rendre le 21 décembre"]
+```
+
+Le portail affiche les informations déjà enregistrées par le bibliothécaire. La date vient de `pret`, le titre de `notice`. [Mes emprunts, F-LEC-02](CAHIER_DES_CHARGES.md#L392) · [Lecture des prêts](database/schema.sql#L1677)
+
+### 2.3 Lina réserve un autre livre déjà emprunté
+
+Lina trouve *Notre-Dame de Paris* dans le catalogue. Toutes les copies de cette édition sont prises. Elle clique sur **« Réserver »**. Le serveur retrouve son dossier `A17` à partir de son compte et vérifie que la demande est autorisée, notamment sa validité, son quota et l’absence de réservation active en double.
+
+```mermaid
+flowchart TD
+    A["Lina connectée choisit Notre-Dame de Paris"] --> B["Le serveur retrouve A17 et la fiche N73"]
+    B --> C{"La demande est-elle autorisée ?"}
+    C -->|Oui| R["Créer reservation R31<br/>Dossier A17 · notice N73 · heure de demande"]
+    R --> V["Mes réservations affiche la demande en attente"]
+    C -->|Non| F["Le portail affiche le motif du refus"]
+```
+
+Dans `reservation R31`, l’état est `EN_ATTENTE`. Les champs `exemplaire_id` et `date_expiration` restent vides jusqu’à l’attribution d’une copie. La file sert les demandes dans l’ordre où elles arrivent. Une fois la copie mise de côté, Lina reçoit un message et peut venir la chercher pendant le délai affiché. Quand elle vient la prendre, le personnel enregistre un **nouveau prêt** pour cette copie et marque la réservation comme retirée. [F-RES-01 à F-RES-05, F-LEC-03, RM-10 et RM-11](CAHIER_DES_CHARGES.md) · [Tables de prêt et de réservation](database/schema.sql#L262)
+
+## 3. Lina rapporte le livre au comptoir
+
+Entre-temps, Noé a emprunté l’autre copie disponible des *Misérables*, `EX-03`. `EX-01` est toujours en réparation. Samir puis Aya ont réservé l’édition `N42`. Samir est le premier dans la file.
+
+Le 22 décembre, Lina rend `EX-02`. Le bibliothécaire scanne le **livre**. Le code-barres suffit, car la base retrouve le seul prêt en cours de cette copie. Ce prêt contient déjà le dossier de Lina.
+
+```mermaid
+flowchart TD
+    S["Scanner le livre rendu · EX-02"] --> P["Retrouver le prêt ouvert · P81"]
+    P --> R["Compléter P81<br/>Retour le 22 décembre · prêt terminé"]
+    R --> T["Comparer la date de retour à l’échéance<br/>Un jour de retard dans cet exemple"]
+    T --> U["Créer la suspension selon le barème"]
+    R --> F{"Une personne attend cette édition ?"}
+    F -->|Oui| Q["Mettre la copie de côté pour Samir<br/>Préparer son message de retrait"]
+    F -->|Non| L["La copie redevient libre si son état le permet"]
+```
+
+La même ligne `P81` passe de `EN_COURS` à `TERMINE` et reste dans l’historique de Lina. Le retour après la date prévue peut créer une sanction selon le barème de la bibliothèque. Avant le retour, le retard se voyait en comparant l’échéance à la date du jour, sans changer l’état du prêt.
+
+La demande de Samir passe à `PRETE`, reçoit le lien vers `EX-02` et une date limite de retrait. Avec le réglage de 48 heures, une copie mise de côté le 22 décembre à 10 h est à retirer avant le 24 à 10 h. Si Samir ne vient pas, la demande expire et la copie peut aller à Aya. [Retour, F-CIR-04 et F-CIR-06](CAHIER_DES_CHARGES.md#L311) · [File, F-RES-02 et F-RES-03](CAHIER_DES_CHARGES.md#L349) · [Retour et attribution en base](database/schema.sql#L919)
+
+### Les liens à retenir pour relire l’histoire
 
 ```mermaid
 flowchart LR
-    A["adherent A17<br/>Lina et sa carte"] ---|adherent_id| P["pret P81<br/>Dates et état du prêt"]
-    P ---|exemplaire_id| E["exemplaire EX-02<br/>Code-barres de la copie"]
-    E ---|notice_id| N["notice N42<br/>Les Misérables"]
-    P --> V["vue_pret<br/>Une lecture rassemble les données"]
-    V --> I["Écran d’historique<br/>Lina · Les Misérables · EX-02 · rendu le 22/12"]
+    A["adherent<br/>Dossier de Lina"] -->|utilisateur_id| U["utilisateur<br/>Compte de Lina"]
+    P["pret<br/>Copie emportée"] -->|adherent_id| A
+    P -->|exemplaire_id| E["exemplaire<br/>Copie physique"]
+    E -->|notice_id| N["notice<br/>Fiche du catalogue"]
+    R["reservation<br/>Demande en attente"] -->|adherent_id| A
+    R -->|notice_id| N
 ```
 
-| Ce que l’écran veut savoir | D’où vient la réponse |
-|---|---|
-| « Où est mon livre ? » | `notice.cote` donne le classement bibliographique. `exemplaire.localisation` indique le rayon de cette copie. |
-| « Combien y en a-t-il de libres ? » | `vue_notice_disponibilite` compte les copies qui satisfont le calcul de disponibilité. `nb_exemplaires` compte les copies du fonds, réparation comprise, pertes et retraits écartés. |
-| « Pourquoi mon prochain prêt est-il refusé ? » | `vue_adherent_dossier` aide à lire le dossier. Le serveur et le contrôle de création du prêt prennent la décision. |
-| « Suis-je en retard ? » | `vue_pret` compare la date du jour avec l’échéance des prêts ouverts. L’écart d’un prêt déjà rendu se retrouve en comparant ses dates de retour et d’échéance. |
-| « Où suis-je dans la file ? » | `vue_file_attente` classe les demandes `EN_ATTENTE` ou `PRETE`. La distribution choisit la première demande encore `EN_ATTENTE`. |
-| « Qui a modifié cette règle ? » | `journal_audit` donne la date, l’acteur et les valeurs avant et après lorsqu’elles existent. |
-| « Le volume des prêts augmente-t-il ? » | `stat_jour` sert aux séries quotidiennes. `vue_kpi` donne des compteurs à l’instant de lecture. `vue_rotation_notice` et `fn_top_notices` se fondent sur les prêts reliés aux titres. |
+Dans ce schéma, chaque flèche indique **où une fiche va chercher le reste de l’information**. Par exemple, `pret.adherent_id` contient le numéro interne du dossier. En lisant ce dossier, l’application retrouve le nom de Lina. Une réservation porte sur la fiche du catalogue et pointe aussi vers une copie une fois celle-ci attribuée.
 
-Une **clé primaire** identifie une ligne. Une **clé étrangère** garde le lien vers une autre ligne. Une **jointure** suit ce lien pour lire les informations ensemble. Une **vue** est une lecture préparée. Un **trigger** déclenche une vérification ou un effet lors d’une écriture. Une **transaction** valide l’ensemble de ses écritures ou les annule si l’opération échoue.
+| Ce que Lina ou le personnel fait | Ce que la base enregistre ou retrouve |
+|---|---|
+| Inscrire Lina | Créer son dossier et son compte, puis les relier. |
+| Lui prêter une copie | Créer un prêt relié au dossier et à la copie. |
+| Activer son accès en ligne | Ouvrir l’accès au compte existant. |
+| Afficher « Mes emprunts » | Lire les prêts du dossier et retrouver les titres associés. |
+| Réserver un livre | Ajouter une demande pour le dossier et la notice. |
+| Rendre une copie | Compléter le prêt en cours et examiner la file de la notice. |
 
 ## 4. Les 17 tables et leurs colonnes
 
-**PK** = clé primaire. **FK** = clé étrangère. **Vide** = la colonne accepte `NULL`. Une colonne facultative permet de conserver un fait même si un détail manque. Les exemples de valeurs correspondent aux colonnes du [script PostgreSQL, section 2](database/schema.sql#L132).
+Cette partie sert de fiche de révision. **PK** désigne le numéro interne qui identifie une ligne. **FK** indique un lien vers une autre ligne. **Vide** indique qu’une information peut manquer. Les colonnes décrites sont celles du [script PostgreSQL, section 2](database/schema.sql#L132).
 
 ### `utilisateur` · 9 colonnes
 
-**Une ligne = un compte.** Le serveur lit ce compte à la connexion et pour les droits. Les autres tables peuvent référencer le compte d’un agent qui intervient.
+**Une ligne = un compte de connexion.** Lina a le compte `U17`. Le bibliothécaire utilise le sien pour enregistrer le prêt.
 
-`Connexion → utilisateur → vérifier l’empreinte et le rôle → accès autorisé selon le profil`
+`E-mail de Lina → compte U17 → vérification du mot de passe → accès à son dossier`
 
 | Colonne | Exemple | Utilité |
 |---|---|---|
 | `id` | UUID de Lina | PK stable du compte. Relie le portail au dossier ou une action à son agent. |
 | `email` | `lina@example.invalid` | Identifiant de connexion. Unique dans cette table sans distinction de casse. |
-| `mot_de_passe_hash` | Empreinte Argon2id | Permet au serveur de vérifier le mot de passe fourni. |
+| `mot_de_passe_hash` | Version protégée du mot de passe | Sert au serveur pour vérifier le mot de passe saisi. Le script prévoit Argon2id pour protéger cette valeur. |
 | `role` | `LECTEUR` | Définit les permissions du compte. Valeurs possibles aussi `BIBLIOTHECAIRE` et `ADMIN`. |
-| `statut` | `ACTIF` | Indique l’état du compte. `INACTIF` et `VERROUILLE` permettent d’en bloquer l’accès. |
+| `statut` | `ACTIF` après activation | Indique si le compte peut être utilisé. Le script prévoit aussi `INACTIF` et `VERROUILLE`. |
 | `mfa_actif` | `false` | Signale l’activation du second facteur. Sa vérification relève du serveur. |
-| `derniere_connexion` | 1ᵉʳ décembre, 9 h | Vide avant la première connexion. Donne un repère de suivi du compte. |
-| `cree_le` | 1ᵉʳ septembre, 9 h | Date technique de création du compte. |
-| `modifie_le` | 1ᵉʳ décembre, 9 h | Date technique de sa dernière mise à jour. |
+| `derniere_connexion` | 1ᵉʳ décembre, 18 h | Vide avant la première connexion. Donne un repère de suivi du compte. |
+| `cree_le` | 1ᵉʳ décembre, 9 h 02 | Date technique de création du compte. |
+| `modifie_le` | 1ᵉʳ décembre, 18 h | Date technique de sa dernière mise à jour. |
 
 ### `adherent` · 15 colonnes
 
-**Une ligne = un dossier d’emprunt.** Le personnel l’ouvre à l’inscription. Le comptoir le retrouve par carte. Les prêts, réservations, sanctions et messages gardent ce lien.
+**Une ligne = un dossier d’emprunt.** Le personnel le crée à l’inscription, puis l’ouvre avant de scanner le livre. Il peut le retrouver par nom, e-mail ou numéro de bibliothèque. Les prêts, réservations, sanctions et messages gardent ce lien.
 
 `Carte C-2026-0142 → adherent A17, type ETUDIANT → lire la durée et le quota dans parametre`
 
 | Colonne | Exemple | Utilité |
 |---|---|---|
 | `id` | `A17` | PK stable utilisée par l’historique, même si les coordonnées changent. |
-| `numero_carte` | `C-2026-0142` | Identifiant de la carte, unique pour retrouver le dossier au scan. |
+| `numero_carte` | `C-2026-0142` | Numéro de bibliothèque créé par le serveur à l’inscription. La base garantit qu’il est unique. |
 | `nom` | `Martin` | Identifie et permet de rechercher le dossier au comptoir. |
 | `prenom` | `Lina` | Aide à distinguer les dossiers et à afficher le bon nom. |
 | `type` | `ETUDIANT` | Sélectionne les règles étudiantes, enseignantes ou externes. |
 | `email` | `lina@example.invalid` | Adresse de contact. Unique séparément de `utilisateur.email`. |
 | `telephone` | Vide ou numéro renseigné | Contact facultatif au comptoir. |
 | `filiere` | `Informatique` | Information facultative du dossier, exploitable pour des analyses par filière. |
-| `date_inscription` | 1ᵉʳ septembre 2026 | Date de début de l’adhésion, distincte de l’insertion informatique du dossier. |
+| `date_inscription` | 1ᵉʳ décembre 2026 | Date à laquelle Lina s’inscrit. |
 | `date_validite` | 31 août 2027 | Date limite de validité vérifiée par le parcours de prêt. Doit être postérieure à l’inscription. |
 | `statut` | `ACTIF` | État du dossier. La validité et les périodes de sanction servent aussi au contrôle. |
-| `utilisateur_id` | UUID du compte de Lina | FK facultative et unique. Relie un compte à au plus un dossier. |
+| `utilisateur_id` | `U17` | Lien vers le compte de Lina, renseigné dès son inscription dans le parcours prévu. Le script accepte encore une valeur vide. |
 | `anonymise_le` | Vide puis date de traitement | Marque le traitement d’anonymisation et écarte la ligne des prochains passages. |
-| `cree_le` | 1ᵉʳ septembre, 9 h 02 | Date d’entrée du dossier dans la base. |
-| `modifie_le` | 3 octobre, 15 h | Date de sa dernière mise à jour, par exemple lors d’un renouvellement. |
+| `cree_le` | 1ᵉʳ décembre, 9 h 02 | Date d’entrée du dossier dans la base. |
+| `modifie_le` | 1ᵉʳ décembre, 9 h 02 | Date de sa dernière mise à jour, par exemple lors d’un renouvellement. |
 
 ### `notice` · 14 colonnes
 
@@ -417,7 +391,7 @@ erDiagram
 | `adherent_id` | Dossier de Samir | FK vers le destinataire et ses coordonnées. |
 | `pret_id` | `P81`, ou vide pour la réservation de Samir | FK facultative vers un prêt qui déclenche une alerte ou une relance. |
 | `reservation_id` | `R21`, ou vide pour une alerte de prêt | FK facultative vers la demande qui déclenche le message. |
-| `type` | `RESERVATION_DISPONIBLE` ou `ALERTE_J3` | Indique pourquoi le message a été préparé. |
+| `type` | `RESERVATION_DISPONIBLE` ou `ALERTE_J3` dans le script | Indique pourquoi le message a été préparé. |
 | `canal` | `EMAIL` ou `IN_APP` | Indique comment il doit être envoyé ou présenté. |
 | `statut_envoi` | `EN_ATTENTE`, puis `ENVOYE` | Suit l’envoi, son échec (`ECHEC`) ou son abandon (`ANNULE`). |
 | `date_envoi` | 22 décembre, 10 h | Horodatage initial de mise en file dans le script. |
@@ -506,112 +480,47 @@ erDiagram
 
 ## 5. Les questions du professeur
 
-Les réponses sont formulées pour pouvoir être dites à voix haute. Le §6 donne les précisions à utiliser si la question porte sur l’implémentation actuelle.
-
-### Catalogue et structure
-
-| Question | Réponse courte à dire |
+| Question | Réponse à dire |
 |---|---|
-| **Pourquoi `notice` et `exemplaire` ?** | « La notice décrit l’édition une fois. L’exemplaire décrit ce qui varie par copie, comme son code-barres, son emplacement et son état. Je prête l’objet et j’affiche le titre par le lien vers la notice. » |
-| **Pourquoi refuser le compteur incrémenté au retour ?** | « Je veux identifier les objets disponibles et expliquer pourquoi les autres sont bloqués. Je calcule la quantité depuis l’inventaire et les opérations, ce qui évite de maintenir un second état synchronisé à chaque retour, affectation ou réparation. » |
-| **Pourquoi ne pas répéter le titre dans chaque copie ?** | « Je ferais plusieurs mises à jour pour une seule correction bibliographique. Avec une fiche commune, une correction est lue par toutes les copies. » |
-| **Pourquoi accepter une notice sans copie ?** | « La fiche peut être préparée avant la livraison. Le modèle permet d’indiquer zéro copie sans créer de faux code-barres. » |
-| **Deux éditions du même roman ?** | « Je peux cataloguer deux notices avec des ISBN ou des descriptions d’édition différents. Chaque copie rejoint la bonne notice. Le titre peut être commun. » |
-| **ISBN, code-barres, UUID ou titre ?** | « L’ISBN identifie une édition quand il existe. Le code-barres identifie l’objet au comptoir. La clé UUID garde le lien interne stable même si une valeur métier est corrigée. Le titre reste un libellé de recherche. » |
-| **Pourquoi des tables pour les auteurs et les genres ?** | « Un auteur peut signer plusieurs titres, et un titre en avoir plusieurs. Un genre peut classer plusieurs titres, et un titre relever de plusieurs genres. Les fiches sont réutilisables et les liens peuvent être contrôlés. » |
-| **Pourquoi deux tables d’association ?** | « Chaque ligne représente un lien typé. La clé combinée interdit le même lien deux fois. Une signature a aussi un attribut utile, l’ordre des auteurs. » |
-| **Pourquoi `etat`, `statut`, `cote` et `localisation` ?** | « Une copie peut être usée et prêtable. Son état décrit l’usure, son statut décrit sa situation dans le fonds. La cote classe le document et la localisation dit où chercher cette copie. » |
-| **Pourquoi 17 tables ? Est-ce trop ?** | « Chaque ligne représente un fait distinct. Les deux tables d’association ont seulement deux ou trois colonnes. Les fusionner avec les titres créerait des listes difficiles à valider ou de la répétition. » |
-| **Pourquoi exactement sept colonnes dans `stat_jour` ?** | « J’ai une date pour identifier la ligne, cinq mesures du tableau de bord et l’heure du dernier calcul. Je peux défendre chacune par un besoin d’affichage ou de recalcul. » |
-| **Est-ce normalisé ?** | « J’ai isolé les faits réutilisables et les relations multiples. Le titre dépend de la notice, le rayon de la copie et les dates du prêt. J’ai aussi des données dérivées assumées, comme la recherche indexée et les agrégats de pilotage. » |
-| **Une ligne JSON par livre avec toutes ses copies serait-elle plus simple ?** | « Pour l’affichage d’une fiche, un document JSON peut être pratique. Pour des prêts concurrents et des liens vers des copies précises, les clés étrangères et l’unicité conditionnelle rendent les règles plus faciles à garantir et à expliquer. » |
-
-### Lecteurs et circulation
-
-| Question | Réponse courte à dire |
-|---|---|
-| **Pourquoi `utilisateur` et `adherent` ?** | « L’un ouvre une session et porte un rôle. L’autre porte la carte, le type et la validité. Un bibliothécaire peut avoir un compte seul. Lina peut avoir son dossier avant d’activer son accès au portail. » |
-| **Pourquoi deux champs `email` ?** | « L’adresse de connexion et celle de contact ont des usages différents. Je décide dans le parcours serveur si elles peuvent diverger ou doivent être synchronisées pour un compte lié. Le schéma garantit l’unicité dans chaque table. » |
-| **Comment empêchez-vous un lecteur de voir un autre dossier ?** | « Le serveur contrôle le rôle et la propriété du dossier à chaque requête. Le lien du compte vers le dossier permet de vérifier que la demande concerne bien ce lecteur. » |
-| **Pourquoi `pret` ne contient-il pas `notice_id` ?** | « `exemplaire_id` m’amène à la notice. Un deuxième chemin stocké dans le prêt pourrait donner deux titres contradictoires pour la même copie. » |
-| **Pourquoi ne pas mettre l’emprunteur courant dans `exemplaire` ?** | « Une ligne `pret` donne l’emprunteur courant par son statut et conserve chaque épisode précédent avec ses dates. Je peux reconstituer tout l’historique de la copie. » |
-| **Deux personnes peuvent-elles prendre le même roman en même temps ?** | « Oui, sur deux copies. PostgreSQL impose au plus un prêt actif par identifiant de copie. » |
-| **Deux bibliothécaires tentent de prêter la même copie au même moment ?** | « L’index unique partiel départage les écritures concurrentes. Une seule ligne `EN_COURS` peut exister pour la copie. Le serveur doit expliquer le refus. » |
-| **Et deux prêts simultanés qui dépasseraient le quota du même lecteur ?** | « C’est une contrainte différente. Le quota porte sur plusieurs lignes, même si les copies sont différentes. Le SQL le compte. Pour garantir le plafond en concurrence, il faut sérialiser le contrôle et l’écriture par dossier. » |
-| **Pourquoi trois dates de prêt et aucune colonne “retard” ?** | « Le départ dit quand la copie est sortie, l’échéance quand elle doit rentrer et le retour quand l’épisode se termine. Un prêt peut devenir en retard pendant la nuit sans qu’aucune ligne change. » |
-| **Pourquoi conserver l’échéance si elle est calculée ?** | « C’est la date promise à Lina le jour du prêt. Conserver cette date protège l’engagement si l’administration change la durée ensuite. Le retard, lui, se relit par comparaison. » |
-| **Pourquoi stocker `nb_prolongations` ?** | « Ce nombre mémorise une action déjà accordée pour ce prêt. La nouvelle échéance seule ne révèle pas combien de prolongations elle contient. » |
-| **Pourquoi le code-barres suffit au retour ?** | « Il identifie la copie et il ne peut y avoir qu’un prêt actif sur elle. Ce prêt contient déjà le dossier de l’emprunteur. » |
-| **Pourquoi une réservation sur la notice, avec quand même `exemplaire_id` ?** | « Samir attend cette édition. Il obtient la première copie prêtable qui se libère. Une fois la copie affectée, le lien indique exactement laquelle est mise de côté pour lui. » |
-| **Pourquoi ne pas stocker le rang ?** | « Si le premier part, je veux que le suivant avance sans réécrire tous les rangs. Le classement provient de l’heure de demande et de l’identifiant en cas d’égalité. » |
-| **Pourquoi séparer réservation et prêt ?** | « Une réservation peut expirer sans sortie de livre. Un prêt peut arriver directement au comptoir. Je représente chaque événement, et le retrait relie les deux étapes par les opérations du moteur. » |
-| **Pourquoi une table de sanctions ? Un statut `SUSPENDU` suffirait ?** | « Je dois savoir pourquoi, pour quel prêt et sur quelle période la suspension s’applique. Le statut donne un résumé de l’état du dossier, la décision détaillée a son propre historique. » |
-
-### Exploitation, sécurité et performance
-
-| Question | Réponse courte à dire |
-|---|---|
-| **Pourquoi mémoriser les notifications ?** | « Je peux retrouver le destinataire, la raison du message et son état d’envoi. Pour un prêt, l’index empêche un doublon du même type le même jour. » |
-| **Pourquoi une table `parametre` ?** | « Le quota et la durée sont des réglages de bibliothèque. Je peux les changer entre deux prêts sans redéployer le serveur ni modifier les échéances déjà données. Les contraintes fixes, comme l’unicité du code-barres, restent structurelles. » |
-| **Pourquoi `jour_fermeture` a sa propre table ?** | « Samedi fermé toutes les semaines est un réglage. Le 25 décembre est une date exceptionnelle. Je peux ajouter cette date sans modifier la règle hebdomadaire. » |
-| **Pourquoi une suggestion d’achat alors qu’on a les réservations ?** | « La file signale le manque au moment du calcul. La suggestion conserve le motif et suit la décision administrative au-delà de cette observation. » |
-| **Pourquoi une table d’audit si on garde l’historique du prêt ?** | « Le prêt répond à “quand le livre est-il revenu ?”. L’audit répond à “qui a enregistré le retour, et qu’est-ce qui a changé ?”. Ce sont deux questions distinctes. » |
-| **Pourquoi calculer la disponibilité à la lecture et stocker les statistiques ?** | « La disponibilité décide si je peux prêter maintenant. Les statistiques sont des agrégats recalculables pour comparer des dates. Le prêt s’appuie sur les lignes opérationnelles. » |
-| **Les jointures vont-elles ralentir le comptoir ?** | « Le serveur retrouve carte et code-barres avec des index. Le prêt ouvert dispose d’un index ciblé, et la file a un index par notice et date. Les tests de performance devront mesurer le résultat sur le volume attendu. » |
-| **Pourquoi garder un historique sans effacer les lignes métier ?** | « Archiver une notice ou retirer une copie conserve les liens de ses anciens prêts. Pour les données personnelles, le cahier demande une anonymisation qui protège l’identité tout en préservant les statistiques autorisées. » |
-| **Pourquoi SQL et API font-ils tous deux des contrôles ?** | « L’API vérifie qui a le droit d’agir, valide la demande et produit un message compréhensible. La base protège les liens, l’unicité et une partie des règles de circulation même en cas d’écritures concurrentes. » |
-| **Les dates, durées et quotas sont-ils tous modifiables depuis l’admin ?** | « Le modèle prévoit des réglages modifiables. Je peux montrer que le SQL lit les quotas, durées de prêt et délais de retrait depuis `parametre`. Certains réglages sont encore à relier au moteur. » |
-| **Est-ce le meilleur modèle dans tous les cas ?** | « Ce découpage convient à un fonds physique où l’on scanne les objets, suit leur état et arbitre une file d’attente. Une petite liste d’inventaire ferait moins de travail, et un réseau de bibliothèques aurait de nouveaux besoins. Je défends le modèle par le périmètre UCT. » |
+| **Quel est le premier geste du bibliothécaire ?** | « Il cherche Lina. Si elle vient pour la première fois, il l’inscrit. Ensuite, il ouvre son dossier pour enregistrer son prêt. » |
+| **Pourquoi deux fiches pour Lina ?** | « Le dossier garde les emprunts, la carte et la validité. Le compte donne accès au portail. Dès l’inscription, les deux sont reliés. » |
+| **Elle peut partir avec un livre avant de cliquer sur l’e-mail ?** | « Oui, si les règles de prêt sont remplies. Le bibliothécaire enregistre le prêt avec son compte. Lina active ensuite le sien pour consulter ou réserver en ligne. » |
+| **D’où vient le numéro de carte ?** | « Le serveur fabrique le numéro de bibliothèque à l’inscription. La base empêche les doublons. La carte étudiante sert à vérifier qu’elle est étudiante. » |
+| **Pourquoi une notice et des exemplaires ?** | « Je décris une édition une fois et j’identifie chaque objet avec son code-barres. Deux personnes peuvent prendre le même roman en empruntant deux copies différentes. » |
+| **Où se trouve l’information sur l’emprunt ?** | « Dans une ligne de la table prêt. Elle garde le lien vers le dossier, la copie et les dates. Le titre vient de la fiche du catalogue liée à cette copie. » |
+| **Pourquoi la date limite est-elle enregistrée ?** | « Lina garde la date promise le jour de son emprunt même si les règles changent ensuite. Pour savoir si elle est en retard, on compare les dates. » |
+| **Pourquoi le code-barres suffit-il au retour ?** | « Une copie a au plus un prêt en cours. Quand je scanne la copie, je retrouve ce prêt et je complète la date de retour sur la même ligne. » |
+| **Quelle est la différence entre réserver et emprunter ?** | « Je réserve une édition pour entrer dans sa file. Au retrait, j’emprunte l’objet mis de côté pour moi. La demande peut expirer avant qu’un livre sorte. » |
+| **Pourquoi une table pour les réglages ?** | « L’administration peut changer une durée ou un quota avant un nouveau prêt. Les dates limites déjà données restent enregistrées. » |
+| **Que se passe-t-il si deux agents prêtent la même copie ?** | « La base interdit deux prêts en cours sur la même copie. Le serveur explique le refus de la deuxième demande. » |
+| **Pourquoi garder les anciennes lignes ?** | « Je peux retrouver un prêt rendu et l’historique d’une copie retirée. L’anonymisation protège les données du lecteur lorsque la période de conservation arrive à son terme. » |
 
 ## 6. Ce qu’on peut affirmer sur le script
 
-```mermaid
-flowchart LR
-    I["Interface<br/>Scan, formulaire, catalogue"] --> S["Serveur prévu<br/>Connexion, rôles, validation, transaction"]
-    S --> B["PostgreSQL<br/>Clés, contraintes, moteur de circulation"]
-    B --> V["Vues<br/>Historique et disponibilité"]
-    O["Tâches à planifier"] --> B
-    B --> N["notification<br/>File d’envoi à traiter"]
-```
+**Dans la base aujourd’hui.** La base prévoit déjà un lien entre les tables `adherent` et `utilisateur`. La base impose l’unicité du numéro de bibliothèque et du code-barres. Elle interdit deux prêts en cours sur une copie et deux réservations actives pour le même dossier et la même notice. Le script sait clôturer un prêt, calculer le retard et préparer un message lorsqu’une copie est attribuée. Un message inscrit dans `notification` attend encore qu’un service l’envoie. [Tables](database/schema.sql#L139) · [Unicité](database/schema.sql#L416) · [Retour et attribution](database/schema.sql#L919)
 
-**Garanties du script.** Un code-barres appartient à une seule copie. Deux prêts `EN_COURS` sur la même copie sont interdits. Deux réservations actives pour le même lecteur et la même notice sont interdites. Les dates d’un prêt sont contraintes. Le trigger de retour peut servir la file. Le calcul du retard reste une lecture. [Tables et contraintes](database/schema.sql#L138) · [Index d’unicité](database/schema.sql#L415) · [Retour et effets](database/schema.sql#L918)
+**Décision pour l’application.** À chaque nouvelle inscription au comptoir, le serveur créera le dossier et le compte lecteur ensemble. Il demandera l’envoi de l’e-mail dès que les deux fiches seront enregistrées. Le lien ouvrira l’accès au compte existant après le choix du mot de passe. Le serveur vérifiera aussi que chaque lecteur connecté accède à son propre dossier. [F-ADH-01, F-LEC-01 à F-LEC-04 et F-RES-01](CAHIER_DES_CHARGES.md)
 
-| Si le professeur vérifie… | Ce qu’on peut montrer et ce qui reste à intégrer |
+Le cahier décrit l’inscription et le portail. La création automatique du compte et l’envoi du lien complètent ce parcours dans le scénario de soutenance. Le script permet encore un dossier sans compte lié, et un nouveau compte y est actif par défaut avec un champ de mot de passe obligatoire. Il faudra adapter la création du compte en attente, gérer la validité du lien et brancher le service d’envoi. Le scénario décrit le fonctionnement attendu de l’application. [Dictionnaire du cahier](CAHIER_DES_CHARGES.md#L669) · [Colonnes du script actuel](database/schema.sql#L139)
+
+### Précisions si le professeur ouvre le script
+
+| Ce qu’il vérifie | Ce qu’on peut lui expliquer |
 |---|---|
-| Les droits, les cartes et le portail | Les rôles, les liens, l’unicité de la carte et le champ pour l’empreinte existent. La génération de la carte, l’activation du portail, le MFA, le contrôle du rôle et de la propriété du dossier relèvent du serveur (`F-ADH-01`, `F-ADM-01`, `F-ADM-02`, `NF-SEC-02`). |
-| L’ordre des sept contrôles | Le cahier exige le statut actif avant la validité, et la disponibilité avant le contrôle du prêt actif. La fonction actuelle intercale le test de validité entre les tests de statut et teste le prêt actif avant son dernier test de disponibilité. Le premier message peut donc différer dans certains cas (`F-CIR-02`). |
-| Ce que signifie « 14 jours » | Le SQL compte quatorze jours **ouvrés** pour le prêt étudiant et calcule une échéance quand le serveur l’omet. `RM-13` formule un report lorsque l’échéance tombe sur une fermeture. Ces deux conventions peuvent donner des dates différentes. Pour l’oral, annoncer la convention du scénario et garder le cahier comme exigence. |
-| La réservation d’un ouvrage disponible et les changements de file | `F-RES-01` vise le titre indisponible. Le trigger d’insertion vérifie le dossier et le quota, puis met la demande en `EN_ATTENTE`. Le contrôle du titre indisponible au dépôt et l’appel d’attribution après une annulation ou un ajout de copie sont à prévoir dans les parcours concernés (`F-RES-01`, `F-RES-04`). |
-| Une affectation concurrente de la même copie | L’unicité partielle couvre le prêt actif et le couple lecteur–notice actif. La recherche d’une copie à mettre de côté et les quotas par lecteur ont besoin de protections en concurrence propres à ces opérations. L’index de recherche par copie réservée est un index de lecture. |
-| L’archivage d’un titre et la sortie du fonds | La protection contre la suppression physique est dans le SQL. Le contrôle avant archivage d’un titre lié à un prêt ou à une réservation, la cohérence du retrait d’une copie et le filtre du catalogue public passent par le parcours serveur (`F-CAT-07`, `F-CAT-10`). |
-| L’heure d’expiration et l’arrivée du courriel | `date_expiration` rend le délai visible. `fn_expirer_reservations` libère la copie quand la tâche s’exécute. Le cahier demande un passage horaire, tandis que l’annexe du script regroupe l’appel dans la liste du matin. Le planificateur et le processus d’envoi restent à brancher (`RM-11`, `F-NOT`). |
-| Le réglage des règles et les rappels | Durées, quotas, délai de retrait et barème de suspension sont lus depuis `parametre`. Les jours J-3/J-1 et J+1/J+7/J+15 sont encore écrits dans la fonction d’alerte, et l’anonymisation a un délai par défaut dans sa fonction. La présence d’une clé de réglage ne suffit pas pour l’appliquer (`F-ADM-03`, `RM-14`, `RM-15`, `RM-17`). |
-| La sanction est-elle levée par `levee_par` ? | Le champ trace l’agent. Le contrôle de suspension se fonde sur `date_debut` et `date_fin`, bornes incluses. Le parcours de levée doit rendre la fin de sanction effective, et le comptage des jours mérite une vérification par rapport à `RM-09`. |
-| Les KPI correspondent-ils tous au cahier ? | `stat_jour.nb_retards` s’appuie sur les prêts encore ouverts lors du recalcul. Un prêt en retard un ancien jour puis rendu peut donc manquer dans un recalcul de ce jour. Le KPI « usagers actifs sur 12 mois » du cahier demande une lecture différente de `vue_kpi`, qui compte les dossiers `ACTIF`, et du calcul journalier, qui compte les lecteurs avec un prêt couvrant la date (§13). |
-| Une recherche par nom d’auteur ou ISBN seul | Le vecteur de `notice` indexe titre, sous-titre, résumé et cote. La recherche par auteur et ISBN reste à compléter dans la lecture du catalogue prévue par `F-CAT-04`. |
-| L’audit et l’anonymisation | Le script transforme certains champs du dossier en gardant son identifiant et ses liens. `numero_carte` et `utilisateur_id` restent présents. Le trigger d’audit copie les valeurs avant et après, donc il peut conserver des données d’identité dans ses instantanés. Il faut traiter ces traces et les liens identifiants avant de revendiquer l’anonymisation complète (`F-ADH-08`, `RM-17`, `NF-RGPD-02`). |
+| L’échéance du 21 décembre | L’exemple suit le calcul actuel de 14 jours ouvrés à partir du 1ᵉʳ décembre, avec les week-ends fermés et aucune fermeture exceptionnelle dans la période. Le cahier formule aussi une règle de report quand l’échéance tombe sur une fermeture. Le calcul du script et le report du cahier peuvent donner des dates différentes. Le cahier fait foi (`8, RM-13). |
+| L’ordre des refus au comptoir | Le cahier donne l’ordre des vérifications. Le script peut produire un premier motif différent quand plusieurs vérifications échouent à la fois (F-CIR-02). |
+| La demande de réservation | Le cahier prévoit une demande sur une édition indisponible. Le parcours serveur doit compléter le contrôle de cette indisponibilité, ainsi que l’attribution après certaines annulations ou arrivées de copies (F-RES-01 et F-RES-04). |
+| Le retrait et l’expiration | Le script prépare le message et peut faire expirer la demande. L’application doit brancher l’envoi et programmer la vérification à la fréquence demandée par le cahier (F-RES-03 et RM-11). |
+| Le traitement de plusieurs demandes simultanées | Le script garantit l’unicité du prêt ouvert sur la copie. Le respect du quota lors de deux demandes simultanées et l’attribution d’une même copie nécessitent leurs propres protections. |
+| Le retrait du fonds, les statistiques et l’anonymisation | Le parcours serveur doit appliquer les conditions de retrait et d’archivage. Certains indicateurs, réglages d’alertes et liens identifiants dans l’audit restent à vérifier ou à compléter. Le guide technique détaille ces points. |
 
-Les comportements SQL de ce guide ont été vérifiés par lecture du script. Les interfaces, tâches planifiées et droits applicatifs sont décrits selon le cahier. Aucun scénario n’a été exécuté sur une base pour produire ce document. [Cahier des charges](CAHIER_DES_CHARGES.md) · [MCD et limites connues](MCD.md#12-limites-connues-et-points-ouverts) · [Script PostgreSQL](database/schema.sql)
+Les exemples de ce document sont vérifiés par lecture du modèle et du script. [Guide technique](GUIDE_BASE_DE_DONNEES.md) · [Limites du modèle](MCD.md#12-limites-connues-et-points-ouverts)
 
-### Ce qu’on a retenu des dépôts de référence
+### Dépôts consultés
 
-- `library-manager-app` vérifie le quota en base et modifie un compteur `Quantidade_Disponivel` au prêt et au retour. Pour UCT, on reprend l’idée d’un contrôle près de la donnée. Le quota se lit dans `parametre`, le prêt cible une copie et la disponibilité se recalcule. La règle UCT prime sur le compteur du projet de référence. [Fonctions de stock et de quota dans `init.sql`](references/library-manager-app/backend/database/init.sql#L48)
-- Le modèle Sequelize de référence relie livres et utilisateurs par `Loan`, avec une date de départ et une date de retour. Pour UCT, `pret` relie le **dossier d’emprunt** à la **copie physique**. Cette granularité permet de retrouver la copie précise et d’en protéger l’unicité du prêt actif. [Associations dans `models/Loan.js`](references/library_management_system/models/Loan.js)
+- Le projet PostgreSQL de référence vérifie le quota en base mais utilise un compteur de stock. Pour UCT, on suit le cahier et on compte les copies réellement libres à partir de leur état, des prêts en cours et des mises de côté. [Fonctions dans init.sql](references/library-manager-app/backend/database/init.sql#L48)
+- Le modèle Sequelize de référence relie un livre et un compte dans `Loan`. Le prêt UCT relie le **dossier d’adhésion** à une **copie physique**, ce qui permet de retrouver la copie précise au retour. [Associations dans Loan.js](references/library_management_system/models/Loan.js)
 
-## 7. Pourquoi ce modèle convient à la bibliothèque UCT
+## 7. Le parcours à raconter à l’oral
 
-```text
-CORRIGER UN TITRE      SCANNER UN LIVRE      SUIVRE UN EMPRUNT
-      notice              exemplaire               pret
-         └────────────────────┴────────────────────┘
-           Une fiche commune, une identité par objet,
-                   une trace par opération.
-```
-
-- **Le fonds est identifiable.** Avec trois copies, on sait laquelle est libre, laquelle est prêtée et laquelle demande une réparation.
-- **Le comptoir dispose de garanties.** Les clés empêchent les liens orphelins et l’index du prêt actif protège la même copie lors d’écritures concurrentes.
-- **La file suit une règle lisible.** Les lecteurs attendent une édition. Une copie est mise de côté pour le prochain lecteur quand elle se libère.
-- **L’historique reste exploitable.** Une clôture, un retrait ou un archivage préservent les relations utiles au suivi. Les réglages de prêt peuvent évoluer entre deux opérations.
-- **Le coût est maîtrisable.** Le modèle demande des jointures et des contrôles à la lecture. Les index servent les parcours fréquents et les agrégats quotidiens servent les graphiques.
-
-> **Conclusion prête à dire.** « Avec *Les Misérables*, j’ai une fiche et trois copies. Je peux corriger le titre une fois, réparer une copie sans bloquer les autres et retrouver l’emprunt grâce au code-barres. Quand un livre revient, je ferme son prêt et la file peut l’attribuer au prochain lecteur. Le modèle a la précision dont cette bibliothèque a besoin, du rayon jusqu’à l’historique. »
+> « Lina vient pour la première fois. Le bibliothécaire l’inscrit et l’application lui donne un numéro de bibliothèque. Elle crée aussi son compte et lui envoie un lien pour l’activer. Au comptoir, le bibliothécaire ouvre le dossier de Lina et scanne le livre. La base enregistre quel dossier a pris quelle copie, et jusqu’à quand. Chez elle, Lina active son compte. Elle retrouve le prêt déjà enregistré et peut demander une réservation. Quand elle rapporte son livre, le bibliothécaire scanne la copie et complète la date de retour sur le prêt. Si quelqu’un attend cette édition, la copie peut lui être mise de côté. »
