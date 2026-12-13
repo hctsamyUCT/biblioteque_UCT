@@ -66,7 +66,7 @@ Les priorités correspondent au cahier des charges : **MUST** = indispensable po
 | `F-ADH-05` | Désactiver un dossier sans supprimer les prêts en cours ni l'historique. | MUST |
 | `F-ADH-06` | Renouveler l'adhésion et notifier les échéances de validité. | SHOULD |
 | `F-ADH-07` | Gérer les suspensions automatiques ou manuelles avec leur motif et leurs dates. | MUST |
-| `F-ADH-08` | Anonymiser les données personnelles selon la durée de conservation, sans effacer les statistiques. | MUST |
+| `F-ADH-08` | Désactiver un dossier en conservant ses coordonnées et son historique pour les besoins autorisés. | MUST |
 | `F-ADH-09` | Importer des adhérents depuis un fichier CSV et obtenir un rapport des résultats. | SHOULD |
 | `F-ADH-10` | Générer une carte imprimable avec QR code. | COULD |
 
@@ -212,7 +212,7 @@ Le schéma SQL présent dans le dépôt prévoit notamment :
   (`RM-10` à `RM-12`) ;
 - le calcul de la disponibilité et des retards, plutôt que des compteurs ou statuts qui pourraient
   devenir incohérents ;
-- l'historique des opérations, l'archivage logique et l'anonymisation prévue après trois ans
+- l’historique des opérations, l’archivage logique et la politique de conservation définie par l’établissement
   (`RM-17`, `F-ADM-04`) ;
 - des agrégats et vues destinés aux indicateurs et statistiques.
 
@@ -233,7 +233,7 @@ résultats déjà mesurés.
 | **Ergonomie et accessibilité** | `NF-ERG-01` à `NF-ERG-09` | Interface responsive de 320 à 2560 px, opérations au comptoir sans souris, RGAA 4.1 AA, erreurs explicites, prise en main rapide, français avec anglais préparé, thèmes clair/sombre et confirmation des actions irréversibles. |
 | **Performance** | `NF-PERF-01` à `NF-PERF-07` | Recherche P95 < 300 ms sur 100 000 notices, tableau de bord < 1,5 s, transaction de prêt < 500 ms, Lighthouse ≥ 90, listes paginées, pas de requêtes N+1, test de charge de 50 utilisateurs avec P95 < 1 s. |
 | **Disponibilité et traçabilité** | `NF-DIS-01` à `NF-DIS-05` | Sauvegarde quotidienne chiffrée (RPO ≤ 24 h), restauration testée (RTO ≤ 4 h), audit immuable, logs structurés et endpoint de santé, migrations versionnées et testées. |
-| **RGPD** | `NF-RGPD-01` à `NF-RGPD-05` | Minimisation des données, anonymisation après trois ans, accès/rectification, consentement aux notifications non transactionnelles et registre des traitements. |
+| **RGPD** | `NF-RGPD-01` à `NF-RGPD-05` | Minimisation des données, durées de conservation documentées, accès et rectification, consentement aux notifications non transactionnelles et registre des traitements. |
 | **Maintenabilité** | `NF-MNT-01` à `NF-MNT-07` | Documentation OpenAPI, dictionnaire de données, décisions d'architecture, guide utilisateur, lint et formatage, couverture ≥ 70 % du métier et ≥ 50 % globale, CI avec lint/typecheck/tests/build. |
 
 ## Hors périmètre de la v1

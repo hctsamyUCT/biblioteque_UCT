@@ -125,7 +125,6 @@ Légende : **`PK`** clé primaire · **`FK`** clé étrangère · *(nul)* = auto
 | `date_validite` | date | > `date_inscription` | Droits d'emprunt |
 | `statut` | enum | `ACTIF` / `SUSPENDU` / `INACTIF` / `EXPIRE` | Affichage ; la vérité est dans `SANCTION` |
 | `utilisateur_id` | uuid | FK *(nul)*, unique | Compte de connexion |
-| `anonymise_le` | timestamptz | *(nul)* | Trace RGPD |
 
 > **Pas de colonne `quota`, pas de colonne `nb_emprunts`.** Le quota dépend du type et vit dans `parametre` ; le nombre d'emprunts se compte. Voir §8.
 
@@ -151,7 +150,7 @@ Légende : **`PK`** clé primaire · **`FK`** clé étrangère · *(nul)* = auto
 | Entité | Attributs | Contrainte |
 | :--- | :--- | :--- |
 | `AUTEUR` | `id` PK, `nom` non nul, `prenom` *(nul)*, `nationalite` *(nul)* | `(nom, prenom)` unique |
-| `GENRE` | `id` PK, `libelle` non nul, `code_dewey` *(nul)* | `libelle` unique |
+| `GENRE` | `id` PK, `libelle` non nul, `cree_le` | `libelle` unique |
 
 ### 4.5 `NOTICE_AUTEUR`, `NOTICE_GENRE` — associations N-N
 
@@ -167,7 +166,7 @@ Légende : **`PK`** clé primaire · **`FK`** clé étrangère · *(nul)* = auto
 | `id` | uuid | PK | — |
 | `code_barre` | varchar(30) | unique, non nul | Scan au comptoir |
 | `notice_id` | uuid | FK, non nul | Œuvre rattachée |
-| `statut` | enum | `DISPONIBLE` / `EN_REPARATION` / `EN_TRANSFERT` / `PERDU` / `RETIRE` | État physique uniquement |
+| `statut` | enum | `DISPONIBLE` / `A_REMETTRE_EN_ETAT` / `EN_TRANSFERT` / `PERDU` / `RETIRE` | État physique uniquement |
 | `etat` | enum | `NEUF` / `BON` / `USE` / `DEGRADE` | Désherbage |
 | `localisation` | varchar(60) | *(nul)* | Rayon / étagère |
 | `date_acquisition` | date | *(nul)* | Ancienneté du fonds |
@@ -391,7 +390,7 @@ Les préfixes numériques garantissent l'ordre d'exécution : PostgreSQL déclen
 
 ### 10.1 Exemplaire
 
-Le statut ne décrit que l'état physique : `DISPONIBLE`, `EN_REPARATION`, `EN_TRANSFERT`, `PERDU` ou `RETIRE`. Un prêt ouvert ou une réservation `PRETE` ne modifie pas cette colonne ; ils rendent la copie non disponible par calcul. Ainsi, ni le prêt ni la réservation ne dupliquent leur état dans `exemplaire`.
+Le statut ne décrit que l'état physique : `DISPONIBLE`, `A_REMETTRE_EN_ETAT`, `EN_TRANSFERT`, `PERDU` ou `RETIRE`. Un prêt ouvert ou une réservation `PRETE` ne modifie pas cette colonne ; ils rendent la copie non disponible par calcul. Ainsi, ni le prêt ni la réservation ne dupliquent leur état dans `exemplaire`.
 
 `fn_exemplaire_disponible` exige le statut physique `DISPONIBLE`, l'absence de prêt `EN_COURS` et l'absence de réservation `PRETE` affectée à l'exemplaire.
 
@@ -415,7 +414,7 @@ Le statut ne décrit que l'état physique : `DISPONIBLE`, `EN_REPARATION`, `EN_T
 - **Mots de passe :** uniquement l'empreinte Argon2id dans `utilisateur.mot_de_passe_hash`. Aucune colonne en clair.
 - **Acteur des triggers :** l'API fait `SET LOCAL app.acteur_id = '<uuid>'` ; `fn_acteur_courant()` le lit pour renseigner `journal_audit.acteur_id`.
 - **Journal :** `INSERT` seulement. Un trigger refuse `UPDATE` et `DELETE`, et l'annexe A du script révoque ces droits au rôle applicatif (ceinture et bretelles).
-- **RGPD :** `fn_anonymiser_adherents()` efface l'identité des dossiers dormants depuis 3 ans (nom, prénom, e-mail, téléphone, filière), conserve l'`id` et tout l'historique de prêt. Les compteurs statistiques restent justes, le nom disparaît.
+- **Conservation (RM-17)** : désactiver un dossier conserve ses coordonnées et son historique. L’établissement fixe les durées et le traitement prévu à leur terme avant une utilisation avec de vraies données.
 - **Minimisation :** ni date de naissance, ni photo, ni adresse postale. Ces données ne servent à aucune fonctionnalité du cahier des charges.
 
 ---

@@ -7,7 +7,7 @@
 | **Formation** | BUT 2 Science des Données — IUT d'Aurillac — UCA 2026/2027 |
 | **Encadrant** | Ramzi Benali |
 | **Équipe** | Deborah CYUZUZO · M'mahawa Doss CAMARA · Olanike Oriane AGBATCHI · Celine YANINA · Samy HOUCHAT |
-| **Version du document** | 2.0 — document unique de référence |
+| **Version du document** | 2.1 — conservation des dossiers et remise en état des exemplaires |
 | **Statut** | Conception validée, développement non commencé |
 | **Contenu** | Fusion et mise à jour de `PTUD.md` (énoncé initial) et `CAHIER_DES_CHARGES_V1.md` (version 1.0) |
 
@@ -92,7 +92,7 @@ Six modules d'interface en découlent : Catalogue, Adhérents, Circulation, Rés
 
 | Décision | Recommandation | Pourquoi c'est vital |
 | :--- | :--- | :--- |
-| **Notice ≠ Exemplaire** | Deux entités distinctes dès le premier jour | Impossible sinon de gérer 4 exemplaires des *Misérables* dont 1 en réparation. C'est la colonne vertébrale du modèle. |
+| **Notice ≠ Exemplaire** | Deux entités distinctes dès le premier jour | Impossible sinon de gérer 4 exemplaires des *Misérables* dont 1 à remettre en état. C'est la colonne vertébrale du modèle. |
 | **Rien ne se supprime** | Archivage logique (`statut`) partout | Les statistiques historiques doivent rester justes même après retrait d'un livre du fonds. |
 | **Toute règle de prêt est un paramètre** | Table `parametre` + écran d'administration | La question « et si on passe le prêt à 21 jours ? » doit être un champ à modifier, pas un redéploiement. |
 
@@ -127,7 +127,7 @@ Le document `PTUD.md` décrivait correctement le **pourquoi** mais restait insuf
 | 1 | Aucune règle métier chiffrée (durée, quota, prolongations) | Chaque développeur invente sa propre règle | §8 : 19 règles `RM-xx` paramétrables |
 | 2 | Les **réservations** n'apparaissent que dans les notifications | Fonction attendue par tout lecteur, absente du modèle | §7.4 : module `F-RES` avec file d'attente |
 | 3 | Aucune gestion des **sanctions** en cas de retard | Le bibliothécaire bloque les prêts à la main | `RM-09` + `F-ADH-07` : suspension calculée |
-| 4 | Le cycle de vie de l'**exemplaire** n'est pas défini | Impossible de distinguer perdu / en réparation / en rayon | §6 : machine à états à 7 statuts |
+| 4 | Le cycle de vie de l'**exemplaire** n'est pas défini | Impossible de distinguer perdu / à remettre en état / en rayon | §6 : machine à états à 7 statuts |
 | 5 | Les besoins non fonctionnels ne sont **pas mesurables** (« réactivité rapide ») | Impossible de valider ou refuser une livraison | §16 : chaque `NF-xx` a une cible chiffrée |
 | 6 | Ni **sauvegarde**, ni restauration, ni audit | Perte de données = projet perdu | `NF-DIS-01→03`, `F-ADM-04` |
 | 7 | Aucune mention du **RGPD** alors que des données personnelles circulent | Non-conformité, point faible en soutenance | `NF-RGPD-01→05` |
@@ -206,7 +206,7 @@ NOTICE  (l'œuvre)                     EXEMPLAIRE (l'objet physique)
 ────────────────────────              ─────────────────────────────────
 Les Misérables, Hugo, 1862      1 ──▶ EX-0001   rayon A3   DISPONIBLE
 ISBN 978-2-07-040850-4          1 ──▶ EX-0002   rayon A3   DISPONIBLE (prêt en cours)
-genre : Classique               1 ──▶ EX-0003   rayon A3   EN_REPARATION
+genre : Classique               1 ──▶ EX-0003   rayon A3   A_REMETTRE_EN_ETAT
 ```
 
 ### 5.3 Les trois conséquences directes
@@ -225,7 +225,7 @@ Le statut de l'exemplaire décrit son **état physique**. Les états de circulat
 
 ```
 État physique : acquisition ──▶ DISPONIBLE
-                                ├──▶ EN_REPARATION
+                                ├──▶ A_REMETTRE_EN_ETAT
                                 ├──▶ EN_TRANSFERT
                                 ├──▶ PERDU
                                 └──▶ RETIRE
@@ -285,7 +285,7 @@ Priorités : `MUST` (v1 bloquante) · `SHOULD` (v1 si le temps le permet) · `CO
 | `F-CAT-06` | Modifier une notice | Mise à jour sans casser les prêts en cours | MUST | Changer un titre ne réécrit pas l'historique des prêts |
 | `F-CAT-07` | Archiver une notice | Bloqué si un exemplaire est emprunté ou réservé | MUST | Disparaît du catalogue public, reste dans les statistiques |
 | `F-CAT-08` | Gérer les auteurs | Entité auteur distincte, normalisée | SHOULD | Cliquer sur un auteur liste toutes ses œuvres |
-| `F-CAT-09` | Suivre l'état d'un exemplaire | Statut, état physique, localisation, date d'acquisition, prix | MUST | Un exemplaire en réparation n'est jamais proposé au prêt |
+| `F-CAT-09` | Suivre l'état d'un exemplaire | Statut, état physique, localisation, date d’acquisition, prix facultatif | MUST | Un exemplaire à remettre en état n'est jamais proposé au prêt |
 | `F-CAT-10` | Déclarer perdu ou retiré | Sortie d'inventaire motivée, historique conservé | SHOULD | Le total du fonds diminue, l'historique reste lisible |
 | `F-CAT-11` | Historique de la notice | Qui a modifié quoi et quand | COULD | Journal consultable notice par notice |
 
@@ -304,7 +304,7 @@ Priorités : `MUST` (v1 bloquante) · `SHOULD` (v1 si le temps le permet) · `CO
 | `F-ADH-05` | Désactiver un dossier | Passage en `INACTIF`, prêts en cours conservés | MUST | Plus d'emprunt ni de réservation, dossier toujours consultable |
 | `F-ADH-06` | Renouveler l'adhésion | Prolongation de validité + alertes | SHOULD | Notifications à J-30 et J-7 |
 | `F-ADH-07` | Gérer les suspensions | Automatique (retard) ou manuelle (abus), avec motif et dates | MUST | Le comptoir refuse et affiche la date de fin |
-| `F-ADH-08` | Supprimer = anonymiser | Jamais de suppression physique | MUST | L'historique statistique survit sous forme anonyme |
+| `F-ADH-08` | Conserver le dossier après désactivation | Garder les coordonnées et l’historique pour les besoins autorisés | MUST | La désactivation bloque les nouveaux prêts et réservations sans modifier l’identité |
 | `F-ADH-09` | Importer des adhérents | CSV de la scolarité | SHOULD | Rapport : créés / ignorés / rejetés avec motif |
 | `F-ADH-10` | Carte imprimable | Carte avec QR code du numéro | COULD | Scanner le QR au comptoir ouvre le dossier |
 
@@ -481,8 +481,8 @@ Toutes ces valeurs vivent dans la table `parametre` et sont modifiables par l'ad
 | `RM-14` | Alerte avant échéance | **J-3 et J-1** |
 | `RM-15` | Relance après retard | **J+1, J+7, J+15** |
 | `RM-16` | Validité d'une adhésion étudiante | **1 année universitaire** |
-| `RM-17` | Conservation des données de prêt | **3 ans**, puis anonymisation |
-| `RM-18` | Exemplaire « en réparation » | Jamais prêté, jamais réservable |
+| `RM-17` | Conservation des dossiers et des prêts | La désactivation conserve le dossier et son historique. L’établissement fixe les durées, les accès et le traitement de fin de conservation avant mise en production. |
+| `RM-18` | Exemplaire « à remettre en état » | Jamais prêté ni mis de côté pour une réservation tant que la copie est dans cet état |
 | `RM-19` | Idempotence des notifications | Un type d'alerte au plus une fois par prêt et par jour |
 
 **Où ces règles vivent :** dans la couche `service` de l'API, jamais dans un contrôleur ni dans un composant React. C'est ce qui les rend testables et modifiables.
@@ -620,12 +620,11 @@ pret  ──(job quotidien)──▶  stat_jour  ──▶  graphiques et KPI
 | Expiration des réservations | Toutes les heures | Passe `PRETE` → `EXPIREE` après 48 h |
 | Calcul des suspensions | À la clôture d'un prêt en retard | Crée la `sanction` |
 | Agrégats statistiques | Quotidien, nuit | Alimente `stat_jour` |
-| Anonymisation RGPD | Mensuel | Anonymise les prêts de plus de 3 ans (`RM-17`) |
 
 ### 11.6 Trois règles qui protègent la donnée
 
 1. **On archive, on ne supprime pas** — une notice retirée du fonds garde son historique (`F-CAT-07`).
-2. **On anonymise, on n'efface pas** — après 3 ans, le nom du lecteur disparaît mais les compteurs statistiques restent (`F-ADH-08`, `NF-RGPD-02`).
+2. **Le dossier désactivé reste consultable par le personnel autorisé.** L’établissement définit la durée de conservation et le traitement à son terme pour les dossiers, comptes et traces associés (`RM-17`, `NF-RGPD-02`).
 3. **On trace tout ce qui est sensible** — le journal d'audit est en ajout seul : ni modification, ni suppression, même par l'administrateur (`F-ADM-04`).
 
 ---
@@ -681,7 +680,6 @@ erDiagram
 | `date_validite` | `date` | non nul, > `date_inscription` | Déclenche les alertes d'expiration |
 | `statut` | `enum` | `ACTIF` / `SUSPENDU` / `INACTIF` / `EXPIRE` | Droit d'emprunter |
 | `utilisateur_id` | `uuid` | clé étrangère, nullable | Compte de connexion associé |
-| `anonymise_le` | `timestamptz` | nullable | Trace de l'anonymisation RGPD |
 
 #### `notice` — l'œuvre
 
@@ -707,7 +705,7 @@ erDiagram
 | `id` | `uuid` | clé primaire | — |
 | `code_barre` | `varchar(30)` | **unique**, non nul | Scan au comptoir |
 | `notice_id` | `uuid` | clé étrangère, non nul | Rattachement à l'œuvre |
-| `statut` | `enum` | `DISPONIBLE` / `EN_REPARATION` / `EN_TRANSFERT` / `PERDU` / `RETIRE` | État physique uniquement ; prêt et réservation sont déduits de leurs tables |
+| `statut` | `enum` | `DISPONIBLE` / `A_REMETTRE_EN_ETAT` / `EN_TRANSFERT` / `PERDU` / `RETIRE` | État physique uniquement ; prêt et réservation sont déduits de leurs tables |
 | `etat` | `enum` | `NEUF` / `BON` / `USE` / `DEGRADE` | État physique, pour le désherbage |
 | `localisation` | `varchar(60)` | nullable | Rayon / étagère (`F-INN-06`) |
 | `date_acquisition` | `date` | nullable | Ancienneté du fonds |
@@ -792,8 +790,8 @@ La position affichée (`F-RES-05`) est calculée par classement des réservation
 | :--- | :--- | :--- |
 | `auteur` | `id`, `nom`, `prenom`, `nationalite` | Auteurs normalisés, un auteur → N notices |
 | `notice_auteur` | `notice_id`, `auteur_id`, `ordre` | Association N-N, avec ordre de signature |
-| `genre` | `id`, `libelle`, `code_dewey` | Thésaurus des genres |
-| `notice_genre` | `notice_id`, `genre_id` | Association N-N |
+| `genre` | `id`, `libelle`, `cree_le` | Liste commune des genres proposés dans les filtres |
+| `notice_genre` | `notice_id`, `genre_id` | Une ligne par genre choisi pour une notice |
 | `sanction` | `id`, `adherent_id`, `motif`, `type`, `date_debut`, `date_fin`, `levee_par` | Suspensions, calculées ou manuelles |
 | `notification` | `id`, `adherent_id`, `pret_id`, `canal`, `type`, `statut_envoi`, `date_envoi`, `contenu` | Trace d'envoi, anti-doublon (`RM-19`) |
 | `stat_jour` | `jour`, `nb_prets`, `nb_retours`, `nb_retards`, `nb_adherents_actifs` | Agrégats décisionnels |
@@ -884,7 +882,7 @@ flowchart LR
     A["Frontend React + Vite<br/>Chart.js · PWA"] -->|HTTPS JSON| B["API REST Node.js<br/>Express + Zod"]
     B -->|SQL| C[("PostgreSQL 16<br/>+ vues materialisees")]
     D["Worker planifie<br/>node-cron"] --> C
-    D --> E["Alertes · agregats<br/>anonymisation"]
+    D --> E["Alertes · agrégats"]
 ```
 
 Cohérent avec l'énoncé initial (PostgreSQL, Node.js, React, Chart.js) : **aucune technologie supplémentaire n'est imposée**, ce qui limite le risque projet et la charge d'apprentissage.
@@ -1002,7 +1000,7 @@ route  →  controller  →   service   →  repository  →  PostgreSQL
 | ID | Exigence |
 | :--- | :--- |
 | `NF-RGPD-01` | **Minimisation** : ne collecter que ce qui sert au service |
-| `NF-RGPD-02` | **Conservation** : 3 ans puis anonymisation automatique (`RM-17`) |
+| `NF-RGPD-02` | **Conservation** : durées documentées par finalité, accès limité au personnel habilité et traitement de fin de conservation défini avant mise en production (`RM-17`). [Principe de conservation limitée, CNIL](https://www.cnil.fr/fr/les-durees-de-conservation-des-donnees) |
 | `NF-RGPD-03` | **Accès et rectification** : export des données d'un adhérent par l'admin |
 | `NF-RGPD-04` | **Consentement** : opt-in pour les notifications non transactionnelles |
 | `NF-RGPD-05` | **Registre des traitements** dans la documentation technique |
@@ -1186,7 +1184,7 @@ Le modèle de données de référence reste le §12 ; les règles restent les `R
    décrémentée par trigger. Chez nous la disponibilité se **calcule** (§5), sinon un incident en
    cours d'opération fait dériver le compteur sans que personne ne le voie.
 2. **Le livre sans exemplaire.** Ces trois projets confondent l'œuvre et l'objet physique : impossible
-   d'y suivre un code-barres, une cote ou un exemplaire en réparation. Notre §5.1 existe pour ça.
+   d'y suivre un code-barres, une cote ou un exemplaire à remettre en état. Notre §5.1 existe pour ça.
 3. **Les règles en dur.** Quotas et durées vivent dans leurs fonctions ou leur code applicatif ;
    chez nous ils sont lus dans la table `parametre` (§12), pour être modifiables sans redéploiement.
 

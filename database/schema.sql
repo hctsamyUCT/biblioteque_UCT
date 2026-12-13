@@ -15,7 +15,7 @@
 --  ni `exemplaire.disponible`. La disponibilité est toujours CALCULÉE à partir
 --  des prêts ouverts et réservations affectées (voir fn_exemplaire_disponible
 --  et vue_notice_disponibilite). `exemplaire.statut` décrit l'état PHYSIQUE
---  de l'objet (en rayon, en réparation, perdu…), jamais un compteur. C'est ce qui rend le modèle
+--  de l'objet (en rayon, à remettre en état, perdu…), jamais un compteur. C'est ce qui rend le modèle
 --  impossible à désynchroniser, contrairement à `Quantidade_Disponivel` dans
 --  library-manager-app/backend/database/init.sql.
 --
@@ -64,7 +64,7 @@ END $$;
 DO $$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'statut_exemplaire') THEN
         CREATE TYPE statut_exemplaire AS ENUM (
-            'DISPONIBLE', 'EN_REPARATION', 'EN_TRANSFERT', 'PERDU', 'RETIRE'
+            'DISPONIBLE', 'A_REMETTRE_EN_ETAT', 'EN_TRANSFERT', 'PERDU', 'RETIRE'
         );
     END IF;
 END $$;
@@ -167,7 +167,6 @@ CREATE TABLE IF NOT EXISTS adherent (
     date_validite   date NOT NULL,
     statut          statut_adherent NOT NULL DEFAULT 'ACTIF',
     utilisateur_id  uuid UNIQUE REFERENCES utilisateur(id) ON DELETE SET NULL,
-    anonymise_le    timestamptz,
     cree_le         timestamptz NOT NULL DEFAULT now(),
     modifie_le      timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT ck_adherent_validite CHECK (date_validite > date_inscription)
@@ -215,7 +214,6 @@ CREATE TABLE IF NOT EXISTS auteur (
 CREATE TABLE IF NOT EXISTS genre (
     id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     libelle     varchar(80) NOT NULL UNIQUE,
-    code_dewey  varchar(10),
     cree_le     timestamptz NOT NULL DEFAULT now()
 );
 
@@ -808,8 +806,8 @@ BEGIN
         RAISE EXCEPTION 'Exemplaire % hors fonds (statut %).', v_exemplaire.code_barre, v_exemplaire.statut
             USING ERRCODE = 'P0001';
     END IF;
-    IF v_exemplaire.statut = 'EN_REPARATION' THEN
-        RAISE EXCEPTION 'Exemplaire % en réparation : non prêtable (RM-18).', v_exemplaire.code_barre
+    IF v_exemplaire.statut = 'A_REMETTRE_EN_ETAT' THEN
+        RAISE EXCEPTION 'Exemplaire % à remettre en état : prêt indisponible (RM-18).', v_exemplaire.code_barre
             USING ERRCODE = 'P0001';
     END IF;
     IF EXISTS (SELECT 1 FROM pret p WHERE p.exemplaire_id = p_exemplaire_id AND p.statut = 'EN_COURS') THEN
@@ -1282,7 +1280,6 @@ BEGIN
     WITH cible AS (
         SELECT a.id,
                CASE
-                   WHEN a.statut = 'INACTIF' THEN 'INACTIF'::statut_adherent
                    WHEN EXISTS (
                        SELECT 1 FROM sanction s
                        WHERE s.adherent_id = a.id
@@ -1292,7 +1289,7 @@ BEGIN
                    ELSE 'ACTIF'::statut_adherent
                END AS nouveau
         FROM adherent a
-        WHERE a.anonymise_le IS NULL
+        WHERE a.statut <> 'INACTIF'
     )
     UPDATE adherent a
     SET statut = c.nouveau
@@ -1327,45 +1324,6 @@ BEGIN
            SELECT 1 FROM suggestion_acquisition s
            WHERE s.notice_id = r.notice_id AND s.statut IN ('NOUVELLE', 'VALIDEE', 'COMMANDEE')
        );
-
-    GET DIAGNOSTICS v_nb = ROW_COUNT;
-    RETURN v_nb;
-END $$;
-
--- 7.6 RGPD (RM-17) : anonymiser les dossiers dormants depuis N années.
---     L'identifiant et l'historique de prêt survivent ; l'identité disparaît.
-CREATE OR REPLACE FUNCTION fn_anonymiser_adherents(p_avant date DEFAULT current_date - interval '3 years')
-RETURNS integer
-LANGUAGE plpgsql
-AS $$
-DECLARE
-    v_nb integer;
-BEGIN
-    WITH cible AS (
-        SELECT a.id
-        FROM adherent a
-        WHERE a.anonymise_le IS NULL
-          AND a.date_inscription < p_avant
-          AND NOT EXISTS (SELECT 1 FROM pret p WHERE p.adherent_id = a.id AND p.statut = 'EN_COURS')
-          AND NOT EXISTS (
-              SELECT 1 FROM reservation r
-              WHERE r.adherent_id = a.id AND r.statut IN ('EN_ATTENTE', 'PRETE')
-          )
-          AND NOT EXISTS (
-              SELECT 1 FROM pret p
-              WHERE p.adherent_id = a.id
-                AND coalesce(p.date_retour, p.date_pret) >= p_avant
-          )
-    )
-    UPDATE adherent a
-    SET nom          = 'ANONYMISÉ',
-        prenom       = left(a.id::text, 8),
-        email        = 'anonyme+' || a.id::text || '@invalide.local',
-        telephone    = NULL,
-        filiere      = NULL,
-        anonymise_le = now()
-    FROM cible c
-    WHERE a.id = c.id;
 
     GET DIAGNOSTICS v_nb = ROW_COUNT;
     RETURN v_nb;
@@ -1830,8 +1788,7 @@ INSERT INTO parametre (cle, valeur, type, description) VALUES
     ('jours_fermeture_hebdomadaire',   '6,7',  'TEXTE',       'RM-13 Jours de fermeture hebdomadaire (1 = lundi)'),
     ('alerte_echeance_jours',          '3,1',  'TEXTE',       'RM-14 Jours avant échéance où l''alerte est envoyée'),
     ('relance_retard_jours',           '1,7,15','TEXTE',      'RM-15 Jours après retard où une relance est envoyée'),
-    ('validite_adhesion_etudiant_jours','365', 'ENTIER',      'RM-16 Durée de validité d''une adhésion étudiante'),
-    ('conservation_pret_annees',       '3',    'ENTIER',      'RM-17 Années de conservation avant anonymisation RGPD')
+    ('validite_adhesion_etudiant_jours','365', 'ENTIER',      'RM-16 Durée de validité d''une adhésion étudiante')
 ON CONFLICT (cle) DO NOTHING;
 
 COMMENT ON COLUMN parametre.valeur IS 'Toujours du texte : converti par fn_param_int / fn_param_bool / fn_param_texte. Aucune durée ni aucun quota codé en dur ailleurs.';
@@ -1860,8 +1817,6 @@ COMMIT;
 --  Chaque nuit :
 --      SELECT fn_rafraichir_stat_jour(current_date - 1);
 --      SELECT fn_generer_suggestions();
---  Chaque mois :
---      SELECT fn_anonymiser_adherents();
 --
 -- =============================================================================
 --  ANNEXE C — exemple d'appel applicatif, du scan au prêt

@@ -49,7 +49,7 @@ erDiagram
 | Saisi à l'écran ou importé | Nom, titre, rayon, motif | Bibliothécaire, administrateur ou processus d'import |
 | Calculé à partir d'autres lignes | Copies disponibles, quota restant, retard, rang dans la file | L'API et les vues/fonctions PostgreSQL |
 | Généré automatiquement | UUID, date de création, date d'envoi locale | PostgreSQL |
-| Conservé comme historique | Prêt, retour, notification, action d'administration | Le système ; on archive ou anonymise au lieu d'effacer l'historique |
+| Conservé comme historique | Prêt, retour, notification, action d'administration | Le système ; l’historique reste disponible au personnel habilité |
 
 La disponibilité **n'est pas un nombre que quelqu'un met à jour à la main**. Elle se déduit de
 l'état physique de l'exemplaire, des prêts actifs et des réservations qui lui sont affectées
@@ -176,7 +176,6 @@ règles lui appliquer. Elle ne contient ni compteur de prêts ni quota fixe : ce
 | `date_validite` | `2027-08-31` | Refuser un nouveau prêt si l'adhésion est expirée et déclencher les alertes. |
 | `statut` | `ACTIF` | Distinguer dossier actif, suspendu, inactif ou expiré. La sanction est la source de vérité d'une suspension ; ce statut sert aussi à l'affichage. |
 | `utilisateur_id` (FK, unique, nullable) | UUID du compte de Lina | Relier le dossier à un compte portail lorsqu'il existe ; un bibliothécaire peut ne pas en avoir. |
-| `anonymise_le` (nullable) | `NULL` puis date d'anonymisation | Indiquer quand les données nominatives ont été anonymisées. |
 | `cree_le` | Horodatage généré | Date technique de création du dossier. |
 | `modifie_le` | Horodatage généré/actualisé | Date de dernière modification du dossier. |
 
@@ -207,7 +206,7 @@ copies ; leur arrivée créera des lignes `exemplaire`.
 | `modifie_le` | Horodatage généré/actualisé | Date de la dernière modification bibliographique. |
 
 **À ne pas ajouter :** `nombre_disponible`. La disponibilité change à chaque prêt, retour,
-réparation et réservation ; elle est calculée depuis les tables concernées.
+remise en état et réservation ; elle est calculée depuis les tables concernées.
 
 ### `exemplaire` — une copie matérielle
 
@@ -219,7 +218,7 @@ localiser. Une notice peut donc avoir plusieurs exemplaires.
 | `id` (PK) | UUID généré | Identifiant interne référencé par les prêts et les réservations servies. |
 | `code_barre` | `EX-0002` | Identifier la copie au scan ; unique pour ne pas confondre deux objets. |
 | `notice_id` (FK) | UUID de *Les Misérables* | Dire de quel titre cette copie est une version physique. |
-| `statut` | `DISPONIBLE` | Décrire l'état physique suivi pour la copie : disponible, en réparation, en transfert, perdu ou retiré. Un prêt ou une réservation ne modifie pas cette colonne ; ce n'est pas le statut « emprunté ». |
+| `statut` | `DISPONIBLE` | Décrire l'état physique suivi pour la copie : disponible, à remettre en état, en transfert, perdu ou retiré. Un prêt ou une réservation ne modifie pas cette colonne ; ce n'est pas le statut « emprunté ». |
 | `etat` | `BON` | Décrire l'usure matérielle, indépendamment de la circulation. |
 | `localisation` (nullable) | `A3-02` | Indiquer le rayon ou l'étagère où chercher cette copie. |
 | `date_acquisition` (nullable) | `2026-09-01` | Connaître l'ancienneté de la copie dans le fonds. |
@@ -245,13 +244,12 @@ nom serait recopié différemment dans chaque titre et une recherche d'auteur se
 ### `genre` — vocabulaire commun des thèmes
 
 Le genre « Roman historique » est enregistré une fois, puis associé aux notices concernées.
-Cela évite des variantes comme « roman historique », « Romans historiques » et « historique ».
+Cela évite des variantes comme « roman historique », « Romans historiques » et « historique ». Si la bibliothèque utilise Dewey pour ranger ses livres, le code correspondant peut figurer dans la cote de la notice, par exemple `843 HUG`.
 
 | Colonne | Exemple | Pourquoi elle existe |
 |---|---|---|
 | `id` (PK) | UUID généré | Identifiant utilisé dans les associations avec les notices. |
 | `libelle` | `Roman` | Nom affiché et utilisé pour filtrer le catalogue ; unique. |
-| `code_dewey` (nullable) | `843` | Classement Dewey facultatif associé au genre. |
 | `cree_le` | Horodatage généré | Date d'ajout de ce terme au référentiel. |
 
 ### `notice_auteur` — le lien entre un titre et ses auteurs
@@ -270,8 +268,7 @@ deux fois à la même notice.
 
 ### `notice_genre` — le lien entre un titre et ses genres
 
-Un titre peut appartenir à plusieurs genres et un genre peut regrouper plusieurs titres. Cette
-table rend possibles les filtres du catalogue.
+Un titre peut appartenir à plusieurs genres et un genre peut regrouper plusieurs titres. Si le bibliothécaire coche « Roman » et « Historique » pour *Les Misérables*, la base ajoute deux lignes dans `notice_genre`. Lina retrouve le livre avec l’un ou l’autre filtre.
 
 | Colonne | Exemple | Pourquoi elle existe |
 |---|---|---|
@@ -466,7 +463,7 @@ créer une proposition. Elle aide le personnel à décider d'acheter une nouvell
 | `utilisateur` | Qui peut se connecter, et avec quel rôle ? | Connexion de Lina ou action du bibliothécaire |
 | `adherent` | Qui peut emprunter et quelles sont ses informations d'adhésion ? | Inscription et scan de la carte |
 | `notice` | Quel titre le catalogue décrit-il ? | Création ou recherche de *Les Misérables* |
-| `exemplaire` | Quelle copie physique est concernée ? | Scan, localisation, réparation ou retrait |
+| `exemplaire` | Quelle copie physique est concernée ? | Scan, localisation, remise en état ou retrait |
 | `auteur` | Qui a écrit le document ? | Réutilisation de la fiche Victor Hugo |
 | `genre` | Quel terme de classement peut servir de filtre ? | Filtre « Roman » |
 | `notice_auteur` | Quel auteur est associé à quelle notice et dans quel ordre ? | Association Victor Hugo–*Les Misérables* |
@@ -493,8 +490,7 @@ créer une proposition. Elle aide le personnel à décider d'acheter une nouvell
 | État « emprunté » dans `exemplaire.statut` | Ligne active dans `pret` | Le prêt a déjà son propre historique ; dupliquer l'état crée des incohérences. |
 
 **Archivage et historique :** on désactive ou archive une entité au lieu de la supprimer. Un
-retour met à jour le prêt qui existait déjà. L'anonymisation RGPD retire les éléments
-identifiants concernés tout en préservant les statistiques autorisées (`RM-17`).
+retour met à jour le prêt qui existait déjà. Un dossier désactivé garde ses coordonnées et son historique. L’établissement fixe les durées et les traitements de fin de conservation avant la mise en production (`RM-17`).
 
 ## 9. Parcours des dépôts de référence
 
