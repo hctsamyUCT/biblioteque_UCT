@@ -350,6 +350,8 @@ plafonné à 15 jours par défaut). `sanction` est la source de vérité d'une s
 
 ### `notification` — la trace d'un message
 
+[Suivre une notification de son déclencheur à l’envoi et comprendre les graphiques](NOTIFICATIONS_ET_GRAPHIQUES.md).
+
 Cette table permet de savoir quel message doit partir, s'il a été envoyé et à quelle personne.
 Elle sert aussi à empêcher certaines alertes d'être envoyées deux fois (`RM-19`).
 

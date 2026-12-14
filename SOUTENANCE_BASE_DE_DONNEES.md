@@ -184,6 +184,8 @@ Dans ce schéma, chaque flèche indique **où une fiche va chercher le reste de 
 
 ## 4. Les tables utiles pour raconter l’histoire
 
+[Voir comment un e-mail est envoyé et comment un graphique est construit](NOTIFICATIONS_ET_GRAPHIQUES.md).
+
 Une table regroupe des fiches du même type. Par exemple, chaque ligne de `pret` raconte un emprunt. Voici les tables à connaître pour suivre Lina.
 
 | Table | Ce qu’on y retrouve dans l’histoire |
