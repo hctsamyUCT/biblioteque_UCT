@@ -119,7 +119,7 @@ L'arborescence cible du code (`apps/api`, `apps/web`, `db/migrations`, `docs/`) 
 ## Prochaines étapes
 
 1. Valider le dossier et le MCD avec l'encadrant.
-2. Pour une base neuve, charger `database/schema.sql` dans PostgreSQL. Pour une base existante, appliquer les migrations manquantes dans l’ordre : [002](database/migrations/002_conservation_et_remise_en_etat.sql), [003](database/migrations/003_retirer_code_dewey_des_genres.sql), [004](database/migrations/004_retirer_mfa.sql), puis [005](database/migrations/005_renommer_code_exemplaire.sql).
+2. Pour une base neuve, charger `database/schema.sql` dans PostgreSQL. Pour une base existante, appliquer les migrations manquantes dans l’ordre : [002](database/migrations/002_conservation_et_remise_en_etat.sql), [003](database/migrations/003_retirer_code_dewey_des_genres.sql), [004](database/migrations/004_retirer_mfa.sql), [005](database/migrations/005_renommer_code_exemplaire.sql), puis [006](database/migrations/006_retirer_nationalite_auteur.sql).
 3. Construire le jeu de démonstration (≈ 500 notices, 200 adhérents, 2 ans d'historique).
 4. Créer `.github/copilot-instructions.md` puis démarrer le sprint 1 : socle technique et CI.
 

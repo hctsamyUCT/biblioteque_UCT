@@ -226,7 +226,6 @@ nom serait recopié différemment dans chaque titre et une recherche d'auteur se
 | `id` (PK) | UUID généré | Identifiant utilisé dans les associations avec les notices. |
 | `nom` | `Hugo` | Nom de famille servant à identifier et rechercher l'auteur. |
 | `prenom` (nullable) | `Victor` | Distinguer les auteurs et afficher leur nom complet. |
-| `nationalite` (nullable) | `Française` | Information bibliographique facultative. |
 | `cree_le` | Horodatage généré | Savoir quand la fiche de référence a été créée. |
 
 ### `genre` — vocabulaire commun des thèmes

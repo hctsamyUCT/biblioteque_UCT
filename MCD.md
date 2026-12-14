@@ -148,7 +148,7 @@ Légende : **`PK`** clé primaire · **`FK`** clé étrangère · *(nul)* = auto
 
 | Entité | Attributs | Contrainte |
 | :--- | :--- | :--- |
-| `AUTEUR` | `id` PK, `nom` non nul, `prenom` *(nul)*, `nationalite` *(nul)* | `(nom, prenom)` unique |
+| `AUTEUR` | `id` PK, `nom` non nul, `prenom` *(nul)*, `cree_le` | `(nom, prenom)` unique |
 | `GENRE` | `id` PK, `libelle` non nul, `cree_le` | `libelle` unique |
 
 ### 4.5 `NOTICE_AUTEUR`, `NOTICE_GENRE` — associations N-N

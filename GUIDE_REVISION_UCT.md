@@ -47,6 +47,23 @@ Le serveur conserve une **version protégée du mot de passe** dans `mot_de_pass
 
 **Lina peut déjà emprunter au comptoir.** Son dossier d’adhérente est utilisable sous réserve des règles de prêt. Le bibliothécaire agit avec son propre compte. Quand Lina activera le sien, le serveur le retrouvera via l’adresse e-mail, suivra le lien vers `A17` et affichera les prêts déjà enregistrés. Pour consulter ou réserver en ligne, le serveur vérifie qu’elle est connectée et qu’elle agit sur son dossier. [Inscription et droits, F-ADH-01 et F-ADH-02](CAHIER_DES_CHARGES.md#L292) · [Portail lecteur, F-LEC](CAHIER_DES_CHARGES.md#L392)
 
+### Où sont les administrateurs, les bibliothécaires et les enseignants ?
+
+**`utilisateur.role` dit ce que le compte peut faire dans l’application. `adherent.type` dit quelles règles d’emprunt appliquer au dossier.** Ces deux informations peuvent décrire la même personne à des titres différents.
+
+| Personne | Dans `utilisateur` | Dans `adherent` |
+|---|---|---|
+| Nadia, administratrice | `U01` · `nadia@example.invalid` · rôle `ADMIN` | Aucun dossier nécessaire pour gérer les comptes et les réglages. |
+| Mariam, bibliothécaire | `U02` · `mariam@example.invalid` · rôle `BIBLIOTHECAIRE` | Aucun dossier nécessaire pour enregistrer les prêts et les retours des lecteurs. |
+| Lina, étudiante | `U17` · rôle `LECTEUR` dans le parcours prévu | `A17` · type `ETUDIANT` · dossier lié à `U17`. |
+| M. Diallo, enseignant | `U23` · rôle `LECTEUR` dans le parcours prévu | `A23` · type `ENSEIGNANT` · dossier lié à `U23`. |
+
+Il n’existe pas de table séparée pour les bibliothécaires ou les administrateurs. Pour distinguer les comptes du personnel, le serveur lit leur **rôle**. L’administrateur gère les comptes du personnel (`F-ADM-01`). Aujourd’hui, la fiche `utilisateur` stocke l’adresse e-mail, la version protégée du mot de passe, le rôle, l’état du compte et les dates de suivi. Elle ne contient pas de colonnes nom, prénom ou service. « Mariam » est donc le nom que l’on donne à la personne dans cet exemple. Si l’équipe souhaite afficher les vrais noms du personnel, il faudra prévoir ces champs du côté des comptes ou un profil lié. Créer un faux dossier d’emprunt pour renseigner un nom mélangerait deux usages. [Table des comptes](database/schema.sql#L139) · [Droits et gestion du personnel](CAHIER_DES_CHARGES.md#L432)
+
+**Quand M. Diallo veut emprunter.** Le bibliothécaire recherche son dossier. Pour une première visite, il l’inscrit dans `adherent` avec le type `ENSEIGNANT`, ses coordonnées et la date de validité. Le serveur attribue le numéro de bibliothèque. Le compte portail créé dans le parcours prévu a le rôle `LECTEUR` : être professeur donne accès aux **règles d’emprunt des enseignants**, pas aux réglages de l’application. Le bibliothécaire ouvre le dossier `A23`, scanne la copie et le prêt est enregistré avec `pret.adherent_id = A23`. Avec les réglages initiaux, le système utilise un quota de **six prêts simultanés** et une durée de **trente jours** selon le calendrier de prêt du script. [RM-02 et RM-05](CAHIER_DES_CHARGES.md#L468) · [Choix du quota selon le dossier](database/schema.sql#L635)
+
+**Si la bibliothèque est réservée à l’établissement.** Une personne extérieure désigne ici une personne sans rattachement à l’établissement. La nationalité n’entre pas dans cette distinction : un étudiant ou un enseignant rattaché à l’établissement suit son parcours normal. Dans le périmètre souhaité, une personne extérieure peut consulter le catalogue en invité mais ne reçoit pas de dossier d’emprunt. Le cahier et le schéma actuels prévoient encore le type `EXTERNE`. Il faudra les aligner et faire appliquer l’éligibilité par le serveur pour que cette restriction soit effective. [Consultation publique, F-LEC-06](CAHIER_DES_CHARGES.md#L403) · [Types actuels du schéma](database/schema.sql#L35)
+
 ### Si le dossier est désactivé
 
 `INACTIF` bloque les nouveaux prêts et réservations. Le dossier garde les coordonnées de Lina et son historique. Le personnel habilité peut retrouver ses prêts et enregistrer un retour. Le projet a retiré le champ `anonymise_le` et l’ancien traitement automatique après trois ans. Avant d’utiliser de vrais dossiers, l’établissement fixe les durées, les accès et le traitement de fin de conservation. [F-ADH-05](CAHIER_DES_CHARGES.md#L304) · [RM-17](CAHIER_DES_CHARGES.md#L484) · [Migration 002](database/migrations/002_conservation_et_remise_en_etat.sql)
@@ -69,7 +86,7 @@ La **notice** `N42` décrit une édition des *Misérables*. Elle garde notamment
 - **`exemplaire.prix`** peut rester vide si la bibliothèque ne connaît pas le prix. Une case vide signifie « inconnu ». Une valeur de `0` signifie que la valeur renseignée est zéro.
 - **`A_REMETTRE_EN_ETAT`** sert par exemple quand une couverture se détache. La copie reste hors prêt et hors attribution à une réservation jusqu’à sa remise en rayon. Quand une copie est prêtée ou réservée, la base le déduit des tables `pret` et `reservation`. Elle ne modifie pas son état physique pour compter le stock.
 
-**Exemple concret.** Si les trois copies ont un prêt ouvert, le catalogue affiche zéro copie libre. Si `EX-0003` revient et que personne ne l’attend, elle redevient libre si son état le permet. Si elle est mise de côté pour Lina, elle reste indisponible pour les autres lecteurs. Le script calcule ce résultat à partir des copies, des prêts et des réservations. [F-CAT-01 à F-CAT-05, F-CAT-09](CAHIER_DES_CHARGES.md#L279) · [Calcul de la disponibilité](database/schema.sql#L713)
+**Exemple concret.** Si les trois copies ont un prêt ouvert, le catalogue affiche zéro copie libre. Si `EX-0003` revient et que personne ne l’attend, elle redevient libre si son état le permet. Si elle est mise de côté pour Lina, elle reste indisponible pour les autres lecteurs. Le script calcule ce résultat à partir des copies, des prêts et des réservations. [F-CAT-01 à F-CAT-05, F-CAT-09](CAHIER_DES_CHARGES.md#L279) · [Calcul de la disponibilité](database/schema.sql#L712)
 
 ### Les genres servent aux filtres
 
@@ -91,7 +108,7 @@ Le même principe s’applique aux auteurs. **`auteur`** contient par exemple `A
 
 Le vrai titre *Les Misérables* reste dans `notice.titre`. À l’enregistrement de la fiche, PostgreSQL prépare automatiquement une représentation des mots du titre, du sous-titre, du résumé et de la cote. Il retire les accents, transforme les mots en formes utiles à la recherche et donne plus de poids au titre. Par exemple, on peut lire l’idée ainsi : **`miserabl` vient du titre et a une priorité forte**. Le format PostgreSQL de cette représentation s’appelle `tsvector`.
 
-Lina tape « miserables ». Le serveur doit préparer cette saisie de la même façon et demander à PostgreSQL de trouver les fiches correspondantes. Un index aide la base à chercher rapidement. Le bibliothécaire remplit la fiche du livre. Il n’a aucune colonne de recherche à saisir à la main. Le cahier prévoit également la recherche par auteur et par ISBN, que le serveur devra couvrir en complément du champ actuel. [F-CAT-04](CAHIER_DES_CHARGES.md#L283) · [Préparation du champ de recherche](database/schema.sql#L1427)
+Lina tape « miserables ». Le serveur doit préparer cette saisie de la même façon et demander à PostgreSQL de trouver les fiches correspondantes. Un index aide la base à chercher rapidement. Le bibliothécaire remplit la fiche du livre. Il n’a aucune colonne de recherche à saisir à la main. Le cahier prévoit également la recherche par auteur et par ISBN, que le serveur devra couvrir en complément du champ actuel. [F-CAT-04](CAHIER_DES_CHARGES.md#L283) · [Préparation du champ de recherche](database/schema.sql#L1426)
 
 ## 3. Prêter un livre et modifier les réglages
 
@@ -112,7 +129,7 @@ Le 1ᵉʳ décembre, Lina prend une copie de *Notre-Dame de Paris*. Son compte e
 
 Le même prêt existe au comptoir et dans **« Mes emprunts »**. Pour afficher « *Notre-Dame de Paris* à rendre le 31 décembre », l’application suit **compte `U17` → dossier `A17` → prêt `P81` → copie `E10` → notice `N73`**. `pret` conserve les dates et les liens. Le nom de Lina vient de `adherent` et le titre de `notice`. `agent_id` indique quel compte du personnel a enregistré le départ. `notes` peut rester vide.
 
-**Les dates de cet exemple** suivent le calcul actuel du script en jours ouvrés, avec les week-ends fermés et le 25 décembre enregistré comme fermeture. La formulation du cahier sur le report d’échéance peut donner un résultat différent dans certains cas. À l’oral, annoncer la convention de l’exemple. [Prêt, F-CIR-01 à F-CIR-03](CAHIER_DES_CHARGES.md#L325) · [Calcul de l’échéance](database/schema.sql#L654)
+**Les dates de cet exemple** suivent le calcul actuel du script en jours ouvrés, avec les week-ends fermés et le 25 décembre enregistré comme fermeture. La formulation du cahier sur le report d’échéance peut donner un résultat différent dans certains cas. À l’oral, annoncer la convention de l’exemple. [Prêt, F-CIR-01 à F-CIR-03](CAHIER_DES_CHARGES.md#L325) · [Calcul de l’échéance](database/schema.sql#L653)
 
 ### La table parametre donne les règles du jeu
 
@@ -131,7 +148,7 @@ Une ligne de **`parametre`** correspond à un réglage de la bibliothèque. Les 
 
 **Comment PostgreSQL utilise le quota.** Il lit `adherent.type`, trouve `ETUDIANT` et choisit la clé `quota_pret_etudiant`. La fonction `fn_param_int` prend la valeur enregistrée en texte et la convertit en nombre. Elle renvoie une erreur si la clé manque ou si la valeur ne peut pas être lue comme un entier. La base compare ensuite cette limite au nombre de lignes `EN_COURS` du dossier dans `pret`. `type` renseigne la nature du réglage, utile notamment pour l’administration. `description` l’explique, `modifie_par` identifie le compte qui l’a changé si son identité est enregistrée, et `modifie_le` date ce changement.
 
-**Cas à raconter au professeur.** Lina a deux prêts en cours et en demande un troisième. Le quota vaut trois, donc elle a encore une place. Si elle en demande un quatrième sans rien rendre, elle est bloquée. Si l’administrateur passe le quota de trois à quatre pendant les examens, la prochaine demande lit la nouvelle limite. On modifie **une seule ligne**. Les emprunts existants restent ouverts et gardent leurs échéances. Si on change la durée d’un prêt, les dates déjà promises restent stockées, tandis qu’un nouveau prêt utilise le nouveau calcul. [F-ADM-03 et RM-04](CAHIER_DES_CHARGES.md#L436) · [Lecture des paramètres](database/schema.sql#L516) · [Choix du quota selon le dossier](database/schema.sql#L636)
+**Cas à raconter au professeur.** Lina a deux prêts en cours et en demande un troisième. Le quota vaut trois, donc elle a encore une place. Si elle en demande un quatrième sans rien rendre, elle est bloquée. Si l’administrateur passe le quota de trois à quatre pendant les examens, la prochaine demande lit la nouvelle limite. On modifie **une seule ligne**. Les emprunts existants restent ouverts et gardent leurs échéances. Si on change la durée d’un prêt, les dates déjà promises restent stockées, tandis qu’un nouveau prêt utilise le nouveau calcul. [F-ADM-03 et RM-04](CAHIER_DES_CHARGES.md#L436) · [Lecture des paramètres](database/schema.sql#L515) · [Choix du quota selon le dossier](database/schema.sql#L635)
 
 ## 4. Prolonger un prêt et enregistrer son retour
 
@@ -141,9 +158,9 @@ Le 3 décembre, Lina ouvre **« Mes emprunts »** et clique sur **« Prolonger �
 |---|---|---|
 | `P81` est ouvert et `nb_prolongations = 0`. | Le serveur vérifie le dossier qui demande l’action. La base vérifie que le prêt n’est ni terminé ni en retard, compare `0` au maximum de `1` et contrôle si une réservation sur la notice bloque l’opération. | La même ligne `P81` passe à `nb_prolongations = 1`. Dans cet exemple, son échéance passe du 21 au 31 décembre en ajoutant sept jours ouvrés. |
 
-Si Lina clique encore, la base voit **1 prolongation utilisée sur 1 autorisée** et refuse. Un prochain emprunt du même livre aura une nouvelle ligne avec un compteur à `0`. Le compteur est stocké sur le prêt. Le maximum et la durée sont lus dans `parametre`. [F-CIR-05, F-LEC-02, RM-07 et RM-12](database/schema.sql#L984)
+Si Lina clique encore, la base voit **1 prolongation utilisée sur 1 autorisée** et refuse. Un prochain emprunt du même livre aura une nouvelle ligne avec un compteur à `0`. Le compteur est stocké sur le prêt. Le maximum et la durée sont lus dans `parametre`. [F-CIR-05, F-LEC-02, RM-07 et RM-12](database/schema.sql#L983)
 
-Le 18 décembre, Lina rapporte son livre. Le bibliothécaire scanne la copie. La base retrouve l’unique prêt en cours pour cette copie et **complète la même ligne** avec `date_retour = 18 décembre` et `statut = TERMINE`. Le dossier est déjà lié à ce prêt. Il n’est donc pas nécessaire de scanner la carte de Lina pour retrouver qui a emprunté. Si la même copie est empruntée plus tard, une autre ligne sera créée. [Retour, F-CIR-04](database/schema.sql#L948)
+Le 18 décembre, Lina rapporte son livre. Le bibliothécaire scanne la copie. La base retrouve l’unique prêt en cours pour cette copie et **complète la même ligne** avec `date_retour = 18 décembre` et `statut = TERMINE`. Le dossier est déjà lié à ce prêt. Il n’est donc pas nécessaire de scanner la carte de Lina pour retrouver qui a emprunté. Si la même copie est empruntée plus tard, une autre ligne sera créée. [Retour, F-CIR-04](database/schema.sql#L947)
 
 ## 5. Réserver un titre et attribuer une copie
 
@@ -160,7 +177,7 @@ Le 2 décembre à 9 h 15, Lina se connecte et trouve *Les Misérables*. `EX-0001
 - **Quand commencent les 48 heures ?** Le 22 décembre à 10 h, quand la copie est mise de côté. La `date_demande` de Lina reste le 2 décembre à 9 h 15, tandis que `date_expiration` devient le 24 décembre à 10 h.
 - **Et ensuite ?** Si Lina vient, le bibliothécaire ouvre un **nouveau prêt `P83`** pour `E03` et la réservation passe à `RETIREE`. Si le délai passe, le traitement d’expiration marque la demande `EXPIREE` et peut proposer la copie à Aya. Le cahier prévoit un contrôle horaire. Une demande annulée passe à `ANNULEE`.
 
-[F-RES-01 à F-RES-05, F-LEC-03 et RM-11](CAHIER_DES_CHARGES.md#L349) · [Attribution d’une copie](database/schema.sql#L1080) · [Expiration](database/schema.sql#L1172)
+[F-RES-01 à F-RES-05, F-LEC-03 et RM-11](CAHIER_DES_CHARGES.md#L349) · [Attribution d’une copie](database/schema.sql#L1079) · [Expiration](database/schema.sql#L1171)
 
 ## 6. Comprendre les retards et les sanctions
 
@@ -174,7 +191,7 @@ Le 22 décembre, Noé rend *Les Misérables*. `P82` était à rendre le 21 déce
 
 La table **`sanction` garde la décision et ses dates**. Si Noé revient demander un livre, la base regarde si la date du jour est couverte par une sanction. Le statut `SUSPENDU` de son dossier peut servir de résumé à l’affichage. La décision repose sur la période de `sanction`. Une décision manuelle peut aussi avoir un motif `ABUS`, `PERTE` ou `AUTRE`, et `pret_id` peut rester vide si la décision ne concerne aucun prêt. `levee_par` permet de noter quel compte a levé la sanction. Le parcours de levée doit aussi rendre le blocage inactif pour le contrôle du prêt.
 
-**Précision si le professeur ouvre le script.** La fin du calcul est `date_debut + durée`, et le contrôle de période inclut la date de fin. Avec la ligne de l’exemple, les 22 et 23 sont donc couverts par le contrôle actuel. Il faut vérifier cette convention si l’on veut que le nombre de dates bloquées corresponde exactement au nombre de jours annoncé par le barème. [RM-09 et F-ADH-07](CAHIER_DES_CHARGES.md#L474) · [Création automatique de la sanction](database/schema.sql#L1127)
+**Précision si le professeur ouvre le script.** La fin du calcul est `date_debut + durée`, et le contrôle de période inclut la date de fin. Avec la ligne de l’exemple, les 22 et 23 sont donc couverts par le contrôle actuel. Il faut vérifier cette convention si l’on veut que le nombre de dates bloquées corresponde exactement au nombre de jours annoncé par le barème. [RM-09 et F-ADH-07](CAHIER_DES_CHARGES.md#L474) · [Création automatique de la sanction](database/schema.sql#L1126)
 
 ## 7. Suivre une notification jusqu’à l’e-mail
 
@@ -198,7 +215,7 @@ La table **`sanction` garde la décision et ses dates**. Si Noé revient demande
 
 Pour le canal **`IN_APP`**, le message est destiné au portail et chaque lecteur voit seulement les messages de son dossier. Une cloche et un compteur de non-lus sont prévus. La lecture d’un message doit avoir son propre suivi. `statut_envoi` ne suffit pas à indiquer qu’un message a été lu.
 
-**À quoi sert `jour_envoi` ?** La base le calcule en heure de Paris à partir de `date_envoi`. Malgré son nom, `date_envoi` indique ici la mise en file. Si la tâche est lancée deux fois, PostgreSQL refuse deux messages du **même type pour le même prêt et le même jour** (`RM-19`). Cette protection ne couvre pas à elle seule les rappels par réservation ni un incident après l’acceptation SMTP et avant l’enregistrement de l’état `ENVOYE`. Le suivi exact de l’heure de remise au serveur de messagerie demanderait un champ distinct. [Unicité des messages liés aux prêts](database/schema.sql#L445)
+**À quoi sert `jour_envoi` ?** La base le calcule en heure de Paris à partir de `date_envoi`. Malgré son nom, `date_envoi` indique ici la mise en file. Si la tâche est lancée deux fois, PostgreSQL refuse deux messages du **même type pour le même prêt et le même jour** (`RM-19`). Cette protection ne couvre pas à elle seule les rappels par réservation ni un incident après l’acceptation SMTP et avant l’enregistrement de l’état `ENVOYE`. Le suivi exact de l’heure de remise au serveur de messagerie demanderait un champ distinct. [Unicité des messages liés aux prêts](database/schema.sql#L444)
 
 ### Les douze raisons possibles d’envoyer un message
 
@@ -231,7 +248,7 @@ Le **type** dit pourquoi le message existe. Le **canal** dit où il doit arriver
 |---|---|---|---|---|---|---|
 | `1042` | `U03` · compte du bibliothécaire | `MODIFICATION` | `pret` / `P82` | `EN_COURS`, retour vide | `TERMINE`, retour le 22 déc. | 22 déc., 10 h |
 
-Le tableau montre seulement les champs utiles à comprendre. Le script peut enregistrer les valeurs avant et après sous forme de données structurées. Le journal est en ajout seul. Si l’identité de l’acteur n’est pas passée par le serveur, `acteur_id` peut être vide. L’adresse IP, si utilisée, est facultative. Avant la production, les données d’audit doivent être minimisées et les secrets exclus. [F-ADM-04](CAHIER_DES_CHARGES.md#L437) · [Écriture du journal](database/schema.sql#L1354)
+Le tableau montre seulement les champs utiles à comprendre. Le script peut enregistrer les valeurs avant et après sous forme de données structurées. Le journal est en ajout seul. Si l’identité de l’acteur n’est pas passée par le serveur, `acteur_id` peut être vide. L’adresse IP, si utilisée, est facultative. Avant la production, les données d’audit doivent être minimisées et les secrets exclus. [F-ADM-04](CAHIER_DES_CHARGES.md#L437) · [Écriture du journal](database/schema.sql#L1353)
 
 **Quand le journal se remplit.** Dans le parcours prévu, Express vérifie la connexion et les droits, puis transmet l’identifiant du compte connecté à PostgreSQL pour la transaction en cours (`app.acteur_id`). PostgreSQL exécute ensuite l’opération métier. Juste après une écriture sur une table suivie, le déclencheur `fn_audit_generique` ajoute une ligne par ligne affectée. Il copie les valeurs avant et après en JSON. Le changement métier et sa trace sont validés ensemble. Si la transaction est annulée, les deux sont annulés.
 
@@ -243,7 +260,7 @@ Le tableau montre seulement les champs utiles à comprendre. Le script peut enre
 
 Aujourd’hui, les tables suivies sont `adherent`, `notice`, `exemplaire`, `pret`, `sanction` et `parametre`. Les suppressions physiques sur les cinq premières sont refusées avant la phase d’audit. Par exemple, archiver une notice constitue une modification de son statut. Une suppression autorisée dans `parametre`, comme le retrait d’un réglage par migration, peut produire `SUPPRESSION`. La clé de `parametre` est un texte, donc `entite_id` reste vide. On retrouve le nom du réglage dans `valeur_avant.cle` ou `valeur_apres.cle`.
 
-Une lecture, une recherche et un refus qui empêche ou annule l’écriture ne créent pas de trace avec ce mécanisme. Les changements sur `utilisateur`, `reservation` ou `notification` n’ont pas de déclencheur d’audit générique dans le script actuel. Les écrire dans le cahier comme actions sensibles ne suffit pas à les tracer en base. `acteur_id` est vide si la transaction ne fournit pas de compte. `ip` est prévue dans la table, mais la fonction actuelle ne la renseigne pas. Les valeurs avant et après sont des **copies complètes** des lignes suivies. Si elles contiennent des coordonnées, il faut filtrer les champs copiés avant la mise en production. [Fonction d’audit](database/schema.sql#L1354) · [Tables et événements couverts](database/schema.sql#L1519)
+Une lecture, une recherche et un refus qui empêche ou annule l’écriture ne créent pas de trace avec ce mécanisme. Les changements sur `utilisateur`, `reservation` ou `notification` n’ont pas de déclencheur d’audit générique dans le script actuel. Les écrire dans le cahier comme actions sensibles ne suffit pas à les tracer en base. `acteur_id` est vide si la transaction ne fournit pas de compte. `ip` est prévue dans la table, mais la fonction actuelle ne la renseigne pas. Les valeurs avant et après sont des **copies complètes** des lignes suivies. Si elles contiennent des coordonnées, il faut filtrer les champs copiés avant la mise en production. [Fonction d’audit](database/schema.sql#L1353) · [Tables et événements couverts](database/schema.sql#L1518)
 
 ### `stat_jour` — les totaux d’une date
 
@@ -253,7 +270,7 @@ Une lecture, une recherche et un refus qui empêche ou annule l’écriture ne c
 | 11 déc. | 18 | 11 | 3 | 22 | 4 |
 | 12 déc. | 9 | 6 | 3 | 19 | 2 |
 
-Ces chiffres sont fictifs. La tâche de calcul regroupe les lignes de `pret` et `reservation`, puis alimente une ligne par date dans `stat_jour`. Par exemple, un emprunt compte à sa date de départ et un retour à sa date de retour. La réservation de Lina compte comme demande du 2 décembre, même si le livre est disponible le 22. `maj_le` indique quand les totaux ont été recalculés. Le compteur d’adhérents du traitement journalier est lié aux prêts couvrant cette date. Le KPI « ayant emprunté sur les douze derniers mois » du cahier demande un autre calcul. Le SQL actuel recalcule les retards à partir des prêts encore ouverts lors du traitement, ce qui a une limite quand on recalcule un ancien jour. [Calcul de la ligne du jour](database/schema.sql#L1246) · [Indicateurs du cahier](CAHIER_DES_CHARGES.md#L856)
+Ces chiffres sont fictifs. La tâche de calcul regroupe les lignes de `pret` et `reservation`, puis alimente une ligne par date dans `stat_jour`. Par exemple, un emprunt compte à sa date de départ et un retour à sa date de retour. La réservation de Lina compte comme demande du 2 décembre, même si le livre est disponible le 22. `maj_le` indique quand les totaux ont été recalculés. Le compteur d’adhérents du traitement journalier est lié aux prêts couvrant cette date. Le KPI « ayant emprunté sur les douze derniers mois » du cahier demande un autre calcul. Le SQL actuel recalcule les retards à partir des prêts encore ouverts lors du traitement, ce qui a une limite quand on recalcule un ancien jour. [Calcul de la ligne du jour](database/schema.sql#L1245) · [Indicateurs du cahier](CAHIER_DES_CHARGES.md#L856)
 
 ### `jour_fermeture` — une exception dans le calendrier
 
@@ -271,7 +288,7 @@ Lorsqu’elle calcule une échéance, la base peut écarter ces jours. Une ferme
 
 Le calendrier sert au calcul d’un **nouveau prêt** lorsque la fonction doit établir son échéance et au calcul d’une **prolongation**. Ajouter une date de fermeture n’actualise pas automatiquement les échéances déjà enregistrées. Une limite de retrait de réservation suit son propre réglage de 48 heures et le script actuel ne la repousse pas automatiquement si elle tombe un jour de fermeture.
 
-Le script compte les **jours ouverts** de la durée. Le cahier formule `RM-13` comme un report quand l’échéance tombe sur une fermeture. Ces deux conventions peuvent donner des dates différentes. Pour expliquer le script à l’oral, utiliser la convention du comptage des jours ouverts. [Calendrier et addition des jours ouverts](database/schema.sql#L555)
+Le script compte les **jours ouverts** de la durée. Le cahier formule `RM-13` comme un report quand l’échéance tombe sur une fermeture. Ces deux conventions peuvent donner des dates différentes. Pour expliquer le script à l’oral, utiliser la convention du comptage des jours ouverts. [Calendrier et addition des jours ouverts](database/schema.sql#L554)
 
 ### `suggestion_acquisition` — de la file d’attente au nouveau livre
 
@@ -281,7 +298,7 @@ Le script compte les **jours ouverts** de la durée. Le cahier formule `RM-13` c
 2. **Aucune copie n’est libre pour un autre lecteur.** Une copie empruntée ou déjà mise de côté ne compte pas comme libre.
 3. Il n’existe pas pour cette notice de proposition `NOUVELLE`, `VALIDEE` ou `COMMANDEE`.
 
-Le clic de Lina sur **Réserver** ajoute sa demande à la file. Il ne lance pas un achat. La fonction de détection existe déjà dans PostgreSQL. Il reste à brancher la tâche nocturne dans l’application. [Fonction de détection](database/schema.sql#L1303) · [Planification prévue](database/schema.sql#L1816)
+Le clic de Lina sur **Réserver** ajoute sa demande à la file. Il ne lance pas un achat. La fonction de détection existe déjà dans PostgreSQL. Il reste à brancher la tâche nocturne dans l’application. [Fonction de détection](database/schema.sql#L1302) · [Planification prévue](database/schema.sql#L1815)
 
 **Exemple.** Le soir du 3 décembre, les trois copies des *Misérables* sont empruntées et Lina et Aya attendent. Lors du prochain passage de nuit, la base trouve **deux demandes actives et zéro copie libre**. Elle prépare la proposition `ACH01` pour la notice `N42`.
 
@@ -294,7 +311,7 @@ Le clic de Lina sur **Réserver** ajoute sa demande à la file. Il ne lance pas 
 
 **Qui valide ?** Le cahier ne désigne pas le rôle exact pour `F-INN-03`. Dans cet exemple, on peut confier le bouton **Valider** à l’administrateur ou à la personne que l’établissement habilite à engager le budget. Ce choix doit être défini dans les permissions côté serveur. Les deux réservations justifient d’examiner l’achat. Elles ne fixent pas automatiquement le nombre de copies à commander.
 
-**Quand Lina peut-elle recevoir la nouvelle copie ?** Après sa réception et son enregistrement, si Lina est toujours la première en attente et que la copie est prêtable, le parcours d’ajout devra déclencher l’attribution. Le script sait servir la file, mais l’ajout d’un exemplaire ne déclenche pas automatiquement cette étape aujourd’hui. La proposition elle-même ne crée aucune copie et ne réserve rien. [F-INN-03](CAHIER_DES_CHARGES.md#L550) · [Attribution d’une copie](database/schema.sql#L1080)
+**Quand Lina peut-elle recevoir la nouvelle copie ?** Après sa réception et son enregistrement, si Lina est toujours la première en attente et que la copie est prêtable, le parcours d’ajout devra déclencher l’attribution. Le script sait servir la file, mais l’ajout d’un exemplaire ne déclenche pas automatiquement cette étape aujourd’hui. La proposition elle-même ne crée aucune copie et ne réserve rien. [F-INN-03](CAHIER_DES_CHARGES.md#L550) · [Attribution d’une copie](database/schema.sql#L1079)
 
 **À dire au professeur.** « Le programme de nuit signale un titre qui a au moins deux réservations actives et aucune copie libre. Une personne habilitée décide si on achète. Même après la commande, le catalogue n’a une copie de plus que lorsque le bibliothécaire reçoit le livre et crée son exemplaire. »
 
@@ -325,6 +342,8 @@ Concrètement, le serveur pourrait renvoyer **10 déc. → 12**, **11 déc. → 
 |---|---|
 | **Quel est le premier geste au comptoir ?** | « Je cherche Lina. Si elle n’a pas de dossier, je l’inscris. Ensuite, j’ouvre son dossier et je scanne le livre. » |
 | **Pourquoi un dossier et un compte pour la même personne ?** | « Le dossier garde les prêts et les droits d’emprunt. Le compte lui donne accès en ligne. Son dossier fonctionne au comptoir avant l’activation du portail. » |
+| **Où sont stockés les bibliothécaires et les administrateurs ?** | « Dans utilisateur. Leur rôle indique les droits du compte. Ils n’ont besoin d’un dossier adhérent que s’ils empruntent eux-mêmes et sont éligibles. » |
+| **Comment un professeur emprunte-t-il ?** | « J’ouvre son dossier de type ENSEIGNANT et je scanne la copie. Le prêt pointe vers son dossier et suit les réglages des enseignants. Son accès au portail est un accès lecteur. » |
 | **Qui donne le numéro de carte et quand ?** | « Le serveur fabrique le numéro de bibliothèque quand le bibliothécaire valide l’inscription. La base empêche les doublons. Lina présente sa carte étudiante pour confirmer qu’elle est étudiante. » |
 | **Pourquoi voit-on deux colonnes e-mail ?** | « Le schéma actuel enregistre la même adresse dans le dossier et le compte. L’application doit maintenir ces deux valeurs ensemble si l’adresse change. » |
 | **Qu’est-ce qu’une empreinte de mot de passe ?** | « C’est une valeur protégée calculée à partir du mot de passe. Le serveur l’utilise pour vérifier ce que Lina saisit à la connexion. » |

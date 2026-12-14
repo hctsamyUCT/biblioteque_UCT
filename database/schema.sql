@@ -205,7 +205,6 @@ CREATE TABLE IF NOT EXISTS auteur (
     id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     nom         varchar(120) NOT NULL,
     prenom      varchar(120),
-    nationalite varchar(80),
     cree_le     timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT ux_auteur_identite UNIQUE (nom, prenom)
 );

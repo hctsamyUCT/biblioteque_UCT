@@ -88,7 +88,7 @@ Le serveur vérifie que le dossier est actif et valide, que Lina n’est pas sus
 | `date_retour` et `statut` | Date de retour vide. Prêt `EN_COURS`. |
 | `agent_id` | Le compte du bibliothécaire qui enregistre le prêt |
 
-Lina repart avec le livre. **Le bibliothécaire a enregistré le prêt avec son propre compte**, donc Lina peut emprunter même si son accès au portail attend encore son activation. Quand l’application recherche les livres libres, elle voit le prêt en cours de `EX-02`. Elle peut compter `EX-03` comme libre tant que cette copie est prêtable, sans prêt en cours et sans mise de côté pour un lecteur. [Prêt et contrôles, F-CIR-01 à F-CIR-03](CAHIER_DES_CHARGES.md#L311) · [Calcul de la disponibilité et contrôles en base](database/schema.sql#L713)
+Lina repart avec le livre. **Le bibliothécaire a enregistré le prêt avec son propre compte**, donc Lina peut emprunter même si son accès au portail attend encore son activation. Quand l’application recherche les livres libres, elle voit le prêt en cours de `EX-02`. Elle peut compter `EX-03` comme libre tant que cette copie est prêtable, sans prêt en cours et sans mise de côté pour un lecteur. [Prêt et contrôles, F-CIR-01 à F-CIR-03](CAHIER_DES_CHARGES.md#L311) · [Calcul de la disponibilité et contrôles en base](database/schema.sql#L712)
 
 ## 2. Lina active son compte, consulte son prêt et réserve
 
@@ -123,7 +123,7 @@ flowchart TD
     N --> V["Mes emprunts<br/>Les Misérables · à rendre le 21 décembre"]
 ```
 
-Le portail affiche les informations déjà enregistrées par le bibliothécaire. La date vient de `pret`, le titre de `notice`. [Mes emprunts, F-LEC-02](CAHIER_DES_CHARGES.md#L392) · [Lecture des prêts](database/schema.sql#L1634)
+Le portail affiche les informations déjà enregistrées par le bibliothécaire. La date vient de `pret`, le titre de `notice`. [Mes emprunts, F-LEC-02](CAHIER_DES_CHARGES.md#L392) · [Lecture des prêts](database/schema.sql#L1633)
 
 ### 2.3 Lina réserve un autre livre déjà emprunté
 
@@ -138,7 +138,7 @@ flowchart TD
     C -->|Non| F["Le portail affiche le motif du refus"]
 ```
 
-Dans `reservation R31`, l’état est `EN_ATTENTE`. Les champs `exemplaire_id` et `date_expiration` restent vides jusqu’à l’attribution d’une copie. La file sert les demandes dans l’ordre où elles arrivent. Une fois la copie mise de côté, Lina reçoit un message et peut venir la chercher pendant le délai affiché. Quand elle vient la prendre, le personnel enregistre un **nouveau prêt** pour cette copie et marque la réservation comme retirée. [F-RES-01 à F-RES-05, F-LEC-03, RM-10 et RM-11](CAHIER_DES_CHARGES.md) · [Tables de prêt et de réservation](database/schema.sql#L259)
+Dans `reservation R31`, l’état est `EN_ATTENTE`. Les champs `exemplaire_id` et `date_expiration` restent vides jusqu’à l’attribution d’une copie. La file sert les demandes dans l’ordre où elles arrivent. Une fois la copie mise de côté, Lina reçoit un message et peut venir la chercher pendant le délai affiché. Quand elle vient la prendre, le personnel enregistre un **nouveau prêt** pour cette copie et marque la réservation comme retirée. [F-RES-01 à F-RES-05, F-LEC-03, RM-10 et RM-11](CAHIER_DES_CHARGES.md) · [Tables de prêt et de réservation](database/schema.sql#L258)
 
 ## 3. Lina rapporte le livre au comptoir
 
@@ -159,7 +159,7 @@ flowchart TD
 
 La même ligne `P81` passe de `EN_COURS` à `TERMINE` et reste dans l’historique de Lina. Le retour après la date prévue peut créer une sanction selon le barème de la bibliothèque. Avant le retour, le retard se voyait en comparant l’échéance à la date du jour, sans changer l’état du prêt.
 
-La demande de Samir passe à `PRETE`, reçoit le lien vers `EX-02` et une date limite de retrait. Avec le réglage de 48 heures, une copie mise de côté le 22 décembre à 10 h est à retirer avant le 24 à 10 h. Si Samir ne vient pas, la demande expire et la copie peut aller à Aya. [Retour, F-CIR-04 et F-CIR-06](CAHIER_DES_CHARGES.md#L311) · [File, F-RES-02 et F-RES-03](CAHIER_DES_CHARGES.md#L349) · [Retour et attribution en base](database/schema.sql#L916)
+La demande de Samir passe à `PRETE`, reçoit le lien vers `EX-02` et une date limite de retrait. Avec le réglage de 48 heures, une copie mise de côté le 22 décembre à 10 h est à retirer avant le 24 à 10 h. Si Samir ne vient pas, la demande expire et la copie peut aller à Aya. [Retour, F-CIR-04 et F-CIR-06](CAHIER_DES_CHARGES.md#L311) · [File, F-RES-02 et F-RES-03](CAHIER_DES_CHARGES.md#L349) · [Retour et attribution en base](database/schema.sql#L915)
 
 ### Les liens à retenir pour relire l’histoire
 
@@ -201,7 +201,7 @@ Une table regroupe des fiches du même type. Par exemple, chaque ligne de `pret`
 
 ### Une seule adresse e-mail pour Lina
 
-La même adresse sert à **recevoir les messages** de la bibliothèque et à **se connecter** au portail. Lina la donne une seule fois au comptoir. Le serveur inscrit cette même adresse dans son dossier et dans son compte. Si Lina change d’adresse, l’application doit mettre à jour les deux fiches ensemble. Le script actuel contient bien deux champs `email` et chacun a sa propre vérification de doublons. C’est donc à l’application de maintenir la même adresse dans les deux fiches. [Inscription et accès lecteur](CAHIER_DES_CHARGES.md#L292) · [Vérifications d’unicité dans la base](database/schema.sql#L413)
+La même adresse sert à **recevoir les messages** de la bibliothèque et à **se connecter** au portail. Lina la donne une seule fois au comptoir. Le serveur inscrit cette même adresse dans son dossier et dans son compte. Si Lina change d’adresse, l’application doit mettre à jour les deux fiches ensemble. Le script actuel contient bien deux champs `email` et chacun a sa propre vérification de doublons. C’est donc à l’application de maintenir la même adresse dans les deux fiches. [Inscription et accès lecteur](CAHIER_DES_CHARGES.md#L292) · [Vérifications d’unicité dans la base](database/schema.sql#L412)
 
 ### Une notice peut avoir plusieurs genres
 
@@ -220,13 +220,13 @@ Au comptoir, le bibliothécaire scanne le **code-barres** pour reconnaître la c
 
 Si la couverture d’`EX-01` se détache, le personnel peut la mettre de côté pour la consolider. Le statut **« À remettre en état »** et le code `A_REMETTRE_EN_ETAT` du cahier et de la base signifient que cette copie ne peut être prêtée ni attribuée à une réservation le temps de l’intervention. La file d’attente de l’édition reste ouverte selon les règles de réservation. [RM-18](CAHIER_DES_CHARGES.md#L485)
 
-Le prix est **facultatif**. Si personne ne connaît le prix de la copie, le champ reste vide (`NULL` dans la base) et le bibliothécaire peut enregistrer la copie. Un champ vide signifie « prix inconnu ». `0` signifie que la valeur renseignée est zéro. [Champ prix de l’exemplaire](database/schema.sql#L239)
+Le prix est **facultatif**. Si personne ne connaît le prix de la copie, le champ reste vide (`NULL` dans la base) et le bibliothécaire peut enregistrer la copie. Un champ vide signifie « prix inconnu ». `0` signifie que la valeur renseignée est zéro. [Champ prix de l’exemplaire](database/schema.sql#L238)
 
 ### Ce que contient la colonne de recherche
 
 Quand le personnel enregistre le titre *Les Misérables*, la base prépare une petite fiche de mots pour la recherche. Elle part du titre, du sous-titre, du résumé et de la cote. Dans `notice.recherche`, ces mots sont enregistrés sous une forme raccourcie, sans accents, avec un repère indiquant leur importance. Par exemple, pour *Les Misérables*, on peut lire l’idée ainsi : **« miserabl », mot du titre, priorité forte**. La colonne a un format prévu pour la recherche (`tsvector` dans PostgreSQL). Personne ne remplit cette colonne au comptoir.
 
-Quand Lina tape « miserables », le catalogue doit préparer sa saisie de la même façon, puis la comparer aux mots déjà préparés pour les fiches. Cela permet de retrouver *Les Misérables*. Le script prépare et indexe déjà la colonne. L’écran de recherche et l’envoi de la recherche à la base font partie de l’application. [Recherche du catalogue, F-CAT-04](CAHIER_DES_CHARGES.md#L283) · [Préparation des mots dans la base](database/schema.sql#L1426)
+Quand Lina tape « miserables », le catalogue doit préparer sa saisie de la même façon, puis la comparer aux mots déjà préparés pour les fiches. Cela permet de retrouver *Les Misérables*. Le script prépare et indexe déjà la colonne. L’écran de recherche et l’envoi de la recherche à la base font partie de l’application. [Recherche du catalogue, F-CAT-04](CAHIER_DES_CHARGES.md#L283) · [Préparation des mots dans la base](database/schema.sql#L1425)
 
 ### Désactiver un dossier et masquer l’identité de l’adhérent
 
@@ -267,7 +267,7 @@ Les colonnes détaillées restent consultables dans le [guide technique](GUIDE_B
 
 ## 6. Ce qu’on peut affirmer sur le script
 
-**Dans la base aujourd’hui.** La base prévoit déjà un lien entre les tables `adherent` et `utilisateur`. La base impose l’unicité du numéro de bibliothèque et du code d’exemplaire. Elle interdit deux prêts en cours sur une copie et deux réservations actives pour le même dossier et la même notice. Le script sait clôturer un prêt, calculer le retard et préparer un message lorsqu’une copie est attribuée. Un message inscrit dans `notification` attend encore qu’un service l’envoie. [Tables](database/schema.sql#L139) · [Unicité](database/schema.sql#L413) · [Retour et attribution](database/schema.sql#L916)
+**Dans la base aujourd’hui.** La base prévoit déjà un lien entre les tables `adherent` et `utilisateur`. La base impose l’unicité du numéro de bibliothèque et du code d’exemplaire. Elle interdit deux prêts en cours sur une copie et deux réservations actives pour le même dossier et la même notice. Le script sait clôturer un prêt, calculer le retard et préparer un message lorsqu’une copie est attribuée. Un message inscrit dans `notification` attend encore qu’un service l’envoie. [Tables](database/schema.sql#L139) · [Unicité](database/schema.sql#L412) · [Retour et attribution](database/schema.sql#L915)
 
 **Décision pour l’application.** À chaque nouvelle inscription au comptoir, le serveur créera le dossier et le compte lecteur ensemble. Il demandera l’envoi de l’e-mail dès que les deux fiches seront enregistrées. Le lien ouvrira l’accès au compte existant après le choix du mot de passe. Le serveur vérifiera aussi que chaque lecteur connecté accède à son propre dossier. [F-ADH-01, F-LEC-01 à F-LEC-04 et F-RES-01](CAHIER_DES_CHARGES.md)
 

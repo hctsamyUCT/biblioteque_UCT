@@ -787,7 +787,7 @@ La position affichée (`F-RES-05`) est calculée par classement des réservation
 
 | Table | Champs principaux | Rôle |
 | :--- | :--- | :--- |
-| `auteur` | `id`, `nom`, `prenom`, `nationalite` | Auteurs normalisés, un auteur → N notices |
+| `auteur` | `id`, `nom`, `prenom`, `cree_le` | Auteurs normalisés, un auteur → N notices |
 | `notice_auteur` | `notice_id`, `auteur_id`, `ordre` | Association N-N, avec ordre de signature |
 | `genre` | `id`, `libelle`, `cree_le` | Liste commune des genres proposés dans les filtres |
 | `notice_genre` | `notice_id`, `genre_id` | Une ligne par genre choisi pour une notice |
