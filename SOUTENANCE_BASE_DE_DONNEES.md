@@ -1,5 +1,7 @@
 # La bibliothèque UCT racontée à travers le parcours de Lina
 
+[Réviser tous les cas et les questions du professeur avec des exemples de données](GUIDE_REVISION_UCT.md).
+
 Lina vient emprunter *Les Misérables* pour la première fois. Le bibliothécaire l’inscrit, ouvre son dossier et scanne le livre qu’elle emporte. Plus tard, Lina active son compte depuis un e-mail. Elle peut alors voir son prêt et réserver un autre livre depuis son téléphone.
 
 **Comment lire les schémas.** Une flèche montre ce qui se passe ensuite ou indique l’information utilisée à l’étape suivante. Une table est un ensemble de fiches. Chaque fiche occupe une ligne dans la base. L’écran envoie la demande au serveur, le serveur vérifie les droits et la base conserve ou retrouve les lignes.

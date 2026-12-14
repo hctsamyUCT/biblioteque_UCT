@@ -1,5 +1,7 @@
 # Comprendre la base de données de la bibliothèque
 
+Pour suivre les tables avec une histoire et des exemples de lignes, lire le [guide de révision UCT](GUIDE_REVISION_UCT.md).
+
 Ce guide raconte **ce que la base enregistre réellement quand une personne utilise le site** :
 qui se connecte, comment un livre entre au catalogue, ce qui se passe au prêt et au retour, et à
 quoi servent les 17 tables. Chaque colonne est expliquée avec un exemple et sa raison d'exister.
@@ -75,21 +77,11 @@ les tables et les relations ; les dates et identifiants ne sont pas des données
 
 ### Étape B — l'adhérente est inscrite et se connecte
 
-1. Le personnel inscrit Lina dans `adherent` : identité, type `ETUDIANT`, carte, coordonnées et
-   dates de validité. Cette ligne constitue son **dossier de prêt** (`F-ADH-01`).
-2. Si Lina doit utiliser le portail, un compte `utilisateur` peut être associé au dossier par
-   `adherent.utilisateur_id`. Le dossier et le compte restent deux objets distincts : l'un porte
-   les droits d'emprunt, l'autre l'accès au site.
-3. À la connexion, le site vérifie `utilisateur.email`, le mot de passe fourni contre
-   `mot_de_passe_hash`, le rôle et le statut du compte. Il actualise ensuite
-   `derniere_connexion`. Le mot de passe lui-même n'est jamais enregistré.
+1. Le personnel inscrit Lina. Le serveur génère son numéro de bibliothèque et crée son dossier `adherent`, avec son identité, sa catégorie `ETUDIANT`, ses coordonnées et la date de validité.
+2. Dans le parcours prévu, le serveur crée en même temps le compte lecteur `utilisateur`, avec la même adresse e-mail. Il lie le dossier au compte par `adherent.utilisateur_id` et déclenche l’envoi du lien d’activation après l’inscription.
+3. Lina clique sur le lien, choisit son mot de passe et peut se connecter. À la connexion, le serveur vérifie l’adresse e-mail, le mot de passe grâce à sa version protégée, le rôle et l’état du compte. Il actualise ensuite `derniere_connexion`.
 
-**Important :** le cahier spécifie l'inscription d'un adhérent par le personnel et les comptes
-du personnel gérés par l'administrateur. Il ne définit pas précisément un formulaire de
-création libre de compte lecteur ni la procédure d'activation du compte. Le lien
-`utilisateur_id` permet le compte lecteur associé, mais les modalités d'activation doivent être
-arrêtées lors de la conception de l'authentification ; il ne faut pas les inventer à partir des
-seules tables (`F-ADH-01`, `F-ADM-01`, `F-LEC-07`).
+Le bibliothécaire peut enregistrer un prêt avec son propre compte avant que Lina active le sien. La génération du numéro, la création liée du compte et l’envoi du lien font partie du parcours à intégrer dans l’application. [Exemple complet](GUIDE_REVISION_UCT.md#1-inscrire-lina-et-lui-ouvrir-le-portail)
 
 ### Étape C — le prêt au comptoir
 
@@ -138,14 +130,13 @@ comme `UUID notice` représentent un identifiant généré, pas un texte que l'e
 
 ### `utilisateur` — le compte qui ouvre une session
 
-Un membre du personnel a un compte sans être nécessairement adhérent. Une lectrice qui utilise
-le portail a un compte pouvant être relié à son dossier.
+Un membre du personnel a un compte sans être nécessairement adhérent. Dans le parcours prévu, le compte lecteur de Lina est relié à son dossier dès son inscription.
 
 | Colonne | Exemple | Pourquoi elle existe |
 |---|---|---|
 | `id` (PK) | UUID généré | Identifie le compte dans les FK et les journaux. |
 | `email` | `lina@example.invalid` | Identifiant de connexion ; unique sans distinguer majuscules/minuscules. |
-| `mot_de_passe_hash` | Empreinte Argon2id | Permet de vérifier le mot de passe sans conserver le secret en clair. |
+| `mot_de_passe_hash` | Version protégée avec Argon2id | Permet au serveur de vérifier le mot de passe saisi. |
 | `role` | `LECTEUR` ou `BIBLIOTHECAIRE` | Permet au serveur d'appliquer les permissions (`NF-SEC-02`). |
 | `statut` | `ACTIF` | Permet de désactiver ou verrouiller un compte sans le supprimer. |
 | `derniere_connexion` | `2026-12-01 09:00+01` | Affiche la dernière connexion et aide à repérer une activité anormale. |
@@ -164,23 +155,21 @@ règles lui appliquer. Elle ne contient ni compteur de prêts ni quota fixe : ce
 | Colonne | Exemple | Pourquoi elle existe |
 |---|---|---|
 | `id` (PK) | UUID généré | Identifiant interne utilisé par les prêts, réservations et sanctions. |
-| `numero_carte` | `C-2026-0142` | Identifiant scannable pour retrouver rapidement la personne. |
+| `numero_carte` | `C-2026-0142` | Numéro propre à la bibliothèque, attribué à l’inscription pour retrouver le dossier. |
 | `nom` | `Martin` | Distinguer et rechercher le dossier au comptoir. |
 | `prenom` | `Lina` | Présenter et distinguer le dossier. |
 | `type` | `ETUDIANT` | Choisir le quota et la durée associés dans `parametre`. |
-| `email` | `lina@example.invalid` | Envoyer confirmations et rappels ; unique dans le schéma. |
+| `email` | `lina@example.invalid` | Adresse de contact. L’application remplit les deux tables avec la même adresse. |
 | `telephone` (nullable) | `0600000000` | Moyen de contact facultatif pour les relances prévues. |
 | `filiere` (nullable) | `Science des données` | Permettre les statistiques par filière sans créer une table dédiée. |
 | `date_inscription` | `2026-09-01` | Savoir quand l'adhésion a commencé. |
 | `date_validite` | `2027-08-31` | Refuser un nouveau prêt si l'adhésion est expirée et déclencher les alertes. |
 | `statut` | `ACTIF` | Distinguer dossier actif, suspendu, inactif ou expiré. La sanction est la source de vérité d'une suspension ; ce statut sert aussi à l'affichage. |
-| `utilisateur_id` (FK, unique, nullable) | UUID du compte de Lina | Relier le dossier à un compte portail lorsqu'il existe ; un bibliothécaire peut ne pas en avoir. |
+| `utilisateur_id` (FK, unique, nullable) | UUID du compte de Lina | Relie le dossier au compte dès l’inscription dans le parcours prévu. Le schéma actuel accepte encore un lien vide. |
 | `cree_le` | Horodatage généré | Date technique de création du dossier. |
 | `modifie_le` | Horodatage généré/actualisé | Date de dernière modification du dossier. |
 
-**Exemple :** un bibliothécaire crée le dossier de Lina même si elle n'a pas encore de compte
-web. Plus tard, le compte peut être relié par `utilisateur_id`. La carte et l'identité restent
-dans `adherent` parce que c'est ce dossier que les prêts doivent référencer.
+**Exemple :** le serveur crée le dossier et le compte de Lina ensemble. Le dossier peut déjà servir au comptoir pendant que Lina attend d’activer son accès en ligne. Les prêts restent reliés au dossier dans `adherent`.
 
 ### `notice` — une fiche de titre, pas une copie
 

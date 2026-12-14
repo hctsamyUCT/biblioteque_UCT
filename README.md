@@ -43,6 +43,8 @@ Ce projet construit **une seule application web** qui remplace tout ça :
 
 ## Le document à lire en premier
 
+Pour préparer l’oral, le [guide de révision avec exemples](GUIDE_REVISION_UCT.md) reprend le parcours de Lina, les 17 tables et les questions du professeur.
+
 👉 **[`CAHIER_DES_CHARGES.md`](CAHIER_DES_CHARGES.md)** — tout le projet y est.
 
 Il est organisé en quatre parties, selon ce que vous cherchez :

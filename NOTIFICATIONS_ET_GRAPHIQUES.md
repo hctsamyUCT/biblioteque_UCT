@@ -1,5 +1,7 @@
 # Du prêt au message, du prêt au graphique
 
+Le [guide de révision UCT](GUIDE_REVISION_UCT.md) replace ces deux usages dans le parcours complet de Lina.
+
 Le projet a déjà un schéma PostgreSQL qui prépare certaines notifications et calcule des statistiques. L’application Express, le programme d’envoi des e-mails et les écrans React restent à construire. Ce guide montre comment les relier.
 
 ## 1. Pourquoi une table notification ?
