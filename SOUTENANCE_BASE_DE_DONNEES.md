@@ -244,7 +244,7 @@ Désactiver le dossier conserve les coordonnées de Lina et son historique. Le p
 | `parametre` et `jour_fermeture` | Garder les réglages de la bibliothèque et ses dates de fermeture. |
 | `journal_audit` | Retrouver qui a effectué une action et à quel moment. |
 | `stat_jour` | Garder les chiffres de chaque jour pour les graphiques. |
-| `suggestion_acquisition` | Suivre les propositions d’achat de livres. |
+| `suggestion_acquisition` | Signaler un titre très demandé, puis suivre la décision et la commande. [Exemple de la file d’attente à la réception](GUIDE_REVISION_UCT.md#suggestion_acquisition--de-la-file-dattente-au-nouveau-livre). |
 
 Les colonnes détaillées restent consultables dans le [guide technique](GUIDE_BASE_DE_DONNEES.md) et le [script de la base](database/schema.sql#L132).
 

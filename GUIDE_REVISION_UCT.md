@@ -265,11 +265,38 @@ Ces chiffres sont fictifs. La tâche de calcul regroupe les lignes de `pret` et 
 
 Lorsqu’elle calcule une échéance, la base peut écarter ces jours. Une fermeture hebdomadaire comme le dimanche est un réglage dans `parametre`. Noël ou une fermeture d’inventaire correspondent à des dates précises dans `jour_fermeture`. [RM-13 et F-ADM-07](CAHIER_DES_CHARGES.md#L480)
 
-### `suggestion_acquisition` — proposer un achat
+**Exemple de calcul.** Pour suivre le mécanisme, supposons un prêt d’essai de trois jours ouvrés enregistré le jeudi 31 décembre 2026. La base commence à compter le lendemain. Elle saute le vendredi 1ᵉʳ janvier, saisi dans `jour_fermeture`, puis le samedi 2 et le dimanche 3, écartés par le réglage hebdomadaire. Le lundi 4 janvier compte pour un jour, le mardi 5 pour deux et le mercredi 6 pour trois. L’échéance enregistrée est donc le **6 janvier**.
 
-Supposons que quatre lecteurs attendent *Les Misérables* et qu’aucune copie ne soit libre. Le système peut créer une proposition `ACH01` reliée à `N42`. La raison est « plusieurs demandes et aucune copie disponible ». La ligne garde `nb_reservations = 4` et `statut = NOUVELLE`. `traite_par` et `traite_le` sont vides.
+**Comment la base décide.** Pour chaque date, `fn_jour_ouvre` cherche d’abord la date exacte dans `jour_fermeture`. Si elle la trouve, cette journée est fermée. Sinon elle regarde `jours_fermeture_hebdomadaire` dans `parametre`. La valeur `6,7` désigne le samedi et le dimanche. Le texte `libelle` sert à expliquer la fermeture au personnel. Le calcul utilise la date et les jours de semaine.
 
-Si le personnel approuve la proposition, elle passe à `VALIDEE` et peut garder le compte et la date de la décision. `COMMANDEE` indique une commande et `REJETEE` une proposition écartée. La création d’une nouvelle ligne `exemplaire` intervient quand une copie est réellement réceptionnée et enregistrée. [F-INN-03 et détection du besoin d’achat](database/schema.sql#L1303)
+Le calendrier sert au calcul d’un **nouveau prêt** lorsque la fonction doit établir son échéance et au calcul d’une **prolongation**. Ajouter une date de fermeture n’actualise pas automatiquement les échéances déjà enregistrées. Une limite de retrait de réservation suit son propre réglage de 48 heures et le script actuel ne la repousse pas automatiquement si elle tombe un jour de fermeture.
+
+Le script compte les **jours ouverts** de la durée. Le cahier formule `RM-13` comme un report quand l’échéance tombe sur une fermeture. Ces deux conventions peuvent donner des dates différentes. Pour expliquer le script à l’oral, utiliser la convention du comptage des jours ouverts. [Calendrier et addition des jours ouverts](database/schema.sql#L555)
+
+### `suggestion_acquisition` — de la file d’attente au nouveau livre
+
+**Quand se déclenche la suggestion ?** L’annexe du script prévoit un passage **chaque nuit**. Quand la tâche appelle `fn_generer_suggestions`, la base examine chaque notice. Elle crée une proposition si trois conditions sont réunies au moment de ce passage :
+
+1. La notice a **au moins deux réservations actives**. Le script compte les demandes `EN_ATTENTE` et celles déjà `PRETE`.
+2. **Aucune copie n’est libre pour un autre lecteur.** Une copie empruntée ou déjà mise de côté ne compte pas comme libre.
+3. Il n’existe pas pour cette notice de proposition `NOUVELLE`, `VALIDEE` ou `COMMANDEE`.
+
+Le clic de Lina sur **Réserver** ajoute sa demande à la file. Il ne lance pas un achat. La fonction de détection existe déjà dans PostgreSQL. Il reste à brancher la tâche nocturne dans l’application. [Fonction de détection](database/schema.sql#L1303) · [Planification prévue](database/schema.sql#L1816)
+
+**Exemple.** Le soir du 3 décembre, les trois copies des *Misérables* sont empruntées et Lina et Aya attendent. Lors du prochain passage de nuit, la base trouve **deux demandes actives et zéro copie libre**. Elle prépare la proposition `ACH01` pour la notice `N42`.
+
+| Moment | Ce qui se passe | Ce qui change dans la base |
+|---|---|---|
+| Nuit du 3 au 4 décembre | Le système repère le manque. | Il crée `ACH01` avec `notice_id = N42`, `nb_reservations = 2`, un motif et le statut `NOUVELLE`. `traite_par` et `traite_le` sont vides. |
+| 4 décembre, examen de la proposition | Le responsable habilité vérifie le budget et approuve l’achat d’une copie. | L’application prévue passe la proposition à `VALIDEE` et peut enregistrer dans `traite_par` et `traite_le` le compte et la date de la décision. Un refus donne `REJETEE`. |
+| 5 décembre, commande passée | Le service qui gère les achats commande le livre auprès du fournisseur. | Le personnel peut marquer la proposition `COMMANDEE`. Le fonds compte encore trois copies. |
+| 8 décembre, livre reçu | Le bibliothécaire réceptionne la copie, confirme qu’il s’agit de la même édition et l’enregistre sous `EX-0004`. | Il crée une nouvelle ligne dans `exemplaire`, liée à `N42`. Le fonds compte maintenant quatre copies. |
+
+**Qui valide ?** Le cahier ne désigne pas le rôle exact pour `F-INN-03`. Dans cet exemple, on peut confier le bouton **Valider** à l’administrateur ou à la personne que l’établissement habilite à engager le budget. Ce choix doit être défini dans les permissions côté serveur. Les deux réservations justifient d’examiner l’achat. Elles ne fixent pas automatiquement le nombre de copies à commander.
+
+**Quand Lina peut-elle recevoir la nouvelle copie ?** Après sa réception et son enregistrement, si Lina est toujours la première en attente et que la copie est prêtable, le parcours d’ajout devra déclencher l’attribution. Le script sait servir la file, mais l’ajout d’un exemplaire ne déclenche pas automatiquement cette étape aujourd’hui. La proposition elle-même ne crée aucune copie et ne réserve rien. [F-INN-03](CAHIER_DES_CHARGES.md#L550) · [Attribution d’une copie](database/schema.sql#L1080)
+
+**À dire au professeur.** « Le programme de nuit signale un titre qui a au moins deux réservations actives et aucune copie libre. Une personne habilitée décide si on achète. Même après la commande, le catalogue n’a une copie de plus que lorsque le bibliothécaire reçoit le livre et crée son exemplaire. »
 
 ## 9. Suivre un graphique de la base à l’écran
 
