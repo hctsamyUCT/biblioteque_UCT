@@ -233,6 +233,18 @@ Le **type** dit pourquoi le message existe. Le **canal** dit où il doit arriver
 
 Le tableau montre seulement les champs utiles à comprendre. Le script peut enregistrer les valeurs avant et après sous forme de données structurées. Le journal est en ajout seul. Si l’identité de l’acteur n’est pas passée par le serveur, `acteur_id` peut être vide. L’adresse IP, si utilisée, est facultative. Avant la production, les données d’audit doivent être minimisées et les secrets exclus. [F-ADM-04](CAHIER_DES_CHARGES.md#L437) · [Écriture du journal](database/schema.sql#L1354)
 
+**Quand le journal se remplit.** Dans le parcours prévu, Express vérifie la connexion et les droits, puis transmet l’identifiant du compte connecté à PostgreSQL pour la transaction en cours (`app.acteur_id`). PostgreSQL exécute ensuite l’opération métier. Juste après une écriture sur une table suivie, le déclencheur `fn_audit_generique` ajoute une ligne par ligne affectée. Il copie les valeurs avant et après en JSON. Le changement métier et sa trace sont validés ensemble. Si la transaction est annulée, les deux sont annulés.
+
+| Opération | `action` enregistrée | Avant | Après |
+|---|---|---|---|
+| Inscrire Lina, ajouter une notice, créer une copie, ouvrir un prêt ou créer une sanction | `CREATION` | Vide | La nouvelle ligne |
+| Rendre un livre, prolonger un prêt, désactiver un dossier, archiver une notice, remettre une copie en état ou changer le quota | `MODIFICATION` | La ligne avant le changement | La ligne après le changement |
+| Supprimer physiquement une ligne suivie, si la suppression est permise | `SUPPRESSION` | L’ancienne ligne | Vide |
+
+Aujourd’hui, les tables suivies sont `adherent`, `notice`, `exemplaire`, `pret`, `sanction` et `parametre`. Les suppressions physiques sur les cinq premières sont refusées avant la phase d’audit. Par exemple, archiver une notice constitue une modification de son statut. Une suppression autorisée dans `parametre`, comme le retrait d’un réglage par migration, peut produire `SUPPRESSION`. La clé de `parametre` est un texte, donc `entite_id` reste vide. On retrouve le nom du réglage dans `valeur_avant.cle` ou `valeur_apres.cle`.
+
+Une lecture, une recherche et un refus qui empêche ou annule l’écriture ne créent pas de trace avec ce mécanisme. Les changements sur `utilisateur`, `reservation` ou `notification` n’ont pas de déclencheur d’audit générique dans le script actuel. Les écrire dans le cahier comme actions sensibles ne suffit pas à les tracer en base. `acteur_id` est vide si la transaction ne fournit pas de compte. `ip` est prévue dans la table, mais la fonction actuelle ne la renseigne pas. Les valeurs avant et après sont des **copies complètes** des lignes suivies. Si elles contiennent des coordonnées, il faut filtrer les champs copiés avant la mise en production. [Fonction d’audit](database/schema.sql#L1354) · [Tables et événements couverts](database/schema.sql#L1519)
+
 ### `stat_jour` — les totaux d’une date
 
 | `jour` | `nb_prets` | `nb_retours` | `nb_retards` | `nb_adherents_actifs` | `nb_reservations` |

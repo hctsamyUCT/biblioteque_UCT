@@ -386,17 +386,16 @@ modifie pas et on ne supprime pas une ancienne trace (`F-ADM-04`).
 |---|---|---|
 | `id` (PK) | `1042` | Numéro séquentiel facilitant l'ordre de consultation. |
 | `acteur_id` (FK, nullable) | UUID du bibliothécaire | Identifier le compte à l'origine de l'action ; vide pour une tâche système. |
-| `action` | `CREATION_PRET` | Nommer l'opération réalisée. |
+| `action` | `CREATION` | Le script inscrit `CREATION`, `MODIFICATION` ou `SUPPRESSION` selon le type d’écriture. |
 | `entite` | `pret` | Indiquer le type d'enregistrement concerné. |
 | `entite_id` (nullable) | UUID du prêt | Retrouver la ligne concernée, si elle a un identifiant. |
 | `valeur_avant` (nullable) | Objet JSON | Capturer l'état précédent lors d'une modification, si utile. |
 | `valeur_apres` (nullable) | `{"statut":"EN_COURS"}` | Capturer l'état obtenu après l'action, si utile. |
-| `ip` (nullable) | `192.0.2.10` | Aider à investiguer une action depuis une origine réseau, si disponible. |
+| `ip` (nullable) | Vide avec le déclencheur actuel | Ce champ peut conserver une adresse IP si l’application est conçue pour la fournir. |
 | `horodatage` | Horodatage généré | Savoir quand l'action a eu lieu. |
 
 **Prudence :** les valeurs d'audit doivent être minimisées et expurgées des secrets et données
-personnelles inutiles. Le fait qu'un champ JSON puisse contenir un état complet ne signifie pas
-qu'il faille y copier un dossier entier (`NF-RGPD-01`, `NF-SEC`).
+personnelles inutiles. La fonction actuelle copie les lignes entières. Le filtrage des champs reste à intégrer avant la mise en production (`NF-RGPD-01`, `NF-SEC`). [Écritures suivies et exemples détaillés](GUIDE_REVISION_UCT.md#journal_audit--qui-a-fait-quoi).
 
 ### `stat_jour` — une photographie quotidienne des indicateurs
 
