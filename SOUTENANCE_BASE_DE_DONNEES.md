@@ -1,5 +1,7 @@
 # La bibliothèque UCT racontée à travers le parcours de Lina
 
+[Montrer au professeur les tables et colonnes utilisées à chaque étape](SCHEMAS_PARCOURS_BDD.md).
+
 [Réviser tous les cas et les questions du professeur avec des exemples de données](GUIDE_REVISION_UCT.md).
 
 Lina vient emprunter *Les Misérables* pour la première fois. Le bibliothécaire l’inscrit, ouvre son dossier et scanne le livre qu’elle emporte. Plus tard, Lina active son compte depuis un e-mail. Elle peut alors voir son prêt et réserver un autre livre depuis son téléphone.

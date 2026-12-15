@@ -292,6 +292,8 @@ Pour Lina, la demande du 14 décembre n’a pas choisi la copie. Le 22 à 10 h, 
 
 ## 6. Suivre tous les parcours
 
+[Schémas par parcours avec les tables et colonnes lues ou modifiées](SCHEMAS_PARCOURS_BDD.md).
+
 ### A. Ajouter au catalogue ou importer des livres
 
 Saisir une notice à la main et importer le fonds ont la même destination : **une fiche par édition, une ligne par copie physique**. La recherche par ISBN peut proposer le titre, l’auteur, l’éditeur et l’année. Le personnel vérifie la proposition avant enregistrement.
