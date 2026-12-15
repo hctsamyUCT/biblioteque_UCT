@@ -252,20 +252,103 @@ Les colonnes détaillées restent consultables dans le [guide technique](GUIDE_B
 
 ## 5. Les questions du professeur
 
+Commence par la [question sur les tables de liaison](#pourquoi-notice_genre-et-notice_auteur). Ensuite, entraîne-toi à répondre à voix haute. Pour chaque réponse, montre une ligne précise ou ouvre le [schéma du parcours](SCHEMAS_PARCOURS_BDD.md) correspondant.
+
+### Pourquoi notice_genre et notice_auteur
+
+**Réponse courte à dire.** « Une notice peut avoir plusieurs genres et un genre peut classer plusieurs notices. C’est pareil pour les auteurs. J’ai donc une table pour les liens entre notices et genres, et une autre pour les liens entre notices et auteurs. Dans chacune, il y a deux clés étrangères : une vers la notice et une vers le genre ou l’auteur. »
+
+**Exemple.** `N42` désigne *Les Misérables*, `N73` *Notre-Dame de Paris*, `N76` *Astérix le Gaulois*, `AU1` Victor Hugo et `G1` le genre Roman. Les identifiants sont abrégés pour l’oral.
+
+| Table | Exemple de ligne | Ce que la ligne dit |
+|---|---|---|
+| `notice_genre` | `notice_id = N42`, `genre_id = G1` | Les Misérables appartient au genre Roman. |
+| `notice_genre` | `notice_id = N42`, `genre_id = G2` | Les Misérables appartient aussi au genre Historique. |
+| `notice_genre` | `notice_id = N73`, `genre_id = G1` | Notre-Dame de Paris réutilise le même genre Roman. |
+| `notice_auteur` | `notice_id = N42`, `auteur_id = AU1`, `ordre = 1` | Victor Hugo est associé aux Misérables. |
+| `notice_auteur` | `notice_id = N73`, `auteur_id = AU1`, `ordre = 1` | Le même auteur est associé à Notre-Dame de Paris. |
+| `notice_auteur` | `notice_id = N76`, `auteur_id = AU4`, `ordre = 1` | René Goscinny est affiché en premier pour Astérix. |
+| `notice_auteur` | `notice_id = N76`, `auteur_id = AU5`, `ordre = 2` | Albert Uderzo est affiché en second. |
+
+| Si le professeur relance… | Réponse à dire |
+|---|---|
+| **Pourquoi une seule clé étrangère dans `notice` ne suffit-elle pas ?** | « Une colonne `genre_id` directement dans `notice` ne peut désigner qu’un genre par ligne. Ça marche si chaque livre a un seul genre. Pour deux genres sur une même notice, je crée deux lignes de liaison. Le raisonnement est identique pour les auteurs. » |
+| **Pourquoi `exemplaire`, lui, peut se contenter d’une FK vers `notice` ?** | « Une copie appartient à une seule édition. Je peux donc mettre `notice_id` dans la ligne de la copie. Plusieurs copies réutilisent la même notice. C’est une relation 1 à N, qu’on lit N à 1 si on part des copies. » |
+| **Pourquoi deux tables de liaison et pas une seule ?** | « Associer un auteur et classer un livre sont deux décisions indépendantes. Avec deux auteurs et trois genres, je garde deux liens d’auteur et trois liens de genre. Une table qui met les deux choix sur la même ligne me pousserait à répéter six combinaisons. » |
+| **Pourquoi voit-on une seule clé primaire alors que tu dis qu’il y a deux FK ?** | « La clé primaire est la paire des deux colonnes. Par exemple, dans `notice_genre`, `notice_id` et `genre_id` sont chacun une clé étrangère, et leur paire forme une seule clé primaire composée. La base refuse donc deux fois la paire `N42 + G1`, tout en acceptant `N42 + G2` et `N73 + G1`. » |
+| **Pourquoi la FK et la PK ont-elles toutes les deux un rôle ?** | « Les deux FK empêchent de relier une notice, un auteur ou un genre inexistant. La clé primaire composée empêche de répéter le même lien. Ce sont deux vérifications différentes. » |
+| **Pourquoi `ordre` est-il dans `notice_auteur` ?** | « L’ordre dépend du livre. Une personne peut être affichée en premier sur une notice et en second sur une autre. Le champ appartient donc au lien entre l’auteur et cette notice. » |
+| **Pourquoi ne pas mettre les genres dans une case de texte séparés par des virgules ?** | « Une liste de texte obligerait à interpréter les variantes à chaque filtre. Avec des liens, je sélectionne des genres existants. Si je renomme un genre, je change sa fiche et toutes les notices liées affichent le nouveau nom. » |
+| **Comment retrouve-t-on les livres du genre Roman ?** | « Je retrouve d’abord le genre Roman, puis je lis `notice_genre` pour ses lignes et je suis `notice_id` vers les fiches des livres. Le script a un index sur `genre_id` pour cette lecture. » |
+
+[Tables et clés du script](database/schema.sql#L221) · [Index de recherche par auteur et par genre](database/schema.sql#L422) · [F-CAT-01, F-CAT-05 et F-CAT-08](CAHIER_DES_CHARGES.md#L280)
+
+### Comptes, adhérents et accès au portail
+
 | Question | Réponse à dire |
 |---|---|
 | **Quel est le premier geste du bibliothécaire ?** | « Il cherche Lina. Si elle vient pour la première fois, il l’inscrit. Ensuite, il ouvre son dossier pour enregistrer son prêt. » |
-| **Pourquoi deux fiches pour Lina ?** | « Le dossier garde les emprunts, la carte et la validité. Le compte donne accès au portail. Dès l’inscription, les deux sont reliés. » |
-| **Elle peut partir avec un livre avant de cliquer sur l’e-mail ?** | « Oui, si les règles de prêt sont remplies. Le bibliothécaire enregistre le prêt avec son compte. Lina active ensuite le sien pour consulter ou réserver en ligne. » |
-| **D’où vient le numéro de carte ?** | « Le serveur fabrique le numéro de bibliothèque à l’inscription. La base empêche les doublons. La carte étudiante sert à vérifier qu’elle est étudiante. » |
-| **Pourquoi une notice et des exemplaires ?** | « Je décris une édition une fois et j’identifie chaque objet avec son code d’exemplaire. Deux personnes peuvent prendre le même roman en empruntant deux copies différentes. » |
-| **Où se trouve l’information sur l’emprunt ?** | « Dans une ligne de la table prêt. Elle garde le lien vers le dossier, la copie et les dates. Le titre vient de la fiche du catalogue liée à cette copie. » |
-| **Pourquoi la date limite est-elle enregistrée ?** | « Lina garde la date promise le jour de son emprunt même si les règles changent ensuite. Pour savoir si elle est en retard, on compare les dates. » |
-| **Pourquoi le code d’exemplaire suffit-il au retour ?** | « Une copie a au plus un prêt en cours. Quand je scanne la copie, je retrouve ce prêt et je complète la date de retour sur la même ligne. » |
-| **Quelle est la différence entre réserver et emprunter ?** | « Je réserve une édition pour entrer dans sa file. Au retrait, j’emprunte l’objet mis de côté pour moi. La demande peut expirer avant qu’un livre sorte. » |
-| **Pourquoi une table pour les réglages ?** | « L’administration peut changer une durée ou un quota avant un nouveau prêt. Les dates limites déjà données restent enregistrées. » |
-| **Que se passe-t-il si deux agents prêtent la même copie ?** | « La base interdit deux prêts en cours sur la même copie. Le serveur explique le refus de la deuxième demande. » |
-| **Pourquoi garder les anciennes lignes ?** | « Je peux retrouver un prêt rendu et l’historique d’une copie retirée. Un dossier désactivé garde aussi ses coordonnées pendant la durée fixée par l’établissement. » |
+| **Pourquoi séparer `utilisateur` et `adherent` ?** | « Le compte donne accès au site. Le dossier garde les prêts, la carte et la validité. Un bibliothécaire peut avoir un compte pour son travail sans avoir de dossier de prêt. » |
+| **Dans quelle table sont les administrateurs et les bibliothécaires ?** | « Dans `utilisateur`. La colonne `role` porte `ADMIN` ou `BIBLIOTHECAIRE`. Le schéma actuel garde leur e-mail et leurs informations de connexion. Il n’a pas de colonnes nom et prénom pour ces comptes. » |
+| **Comment un enseignant emprunte-t-il ?** | « Il a un dossier `adherent` de type `ENSEIGNANT`. Ce type choisit son quota et sa durée dans les réglages. Son compte de portail peut avoir le rôle `LECTEUR`. » |
+| **Lina peut-elle emprunter avant de cliquer sur l’e-mail ?** | « Oui, si son dossier est actif et éligible. Le bibliothécaire utilise son propre compte pour enregistrer le prêt. L’activation sert à ouvrir l’accès de Lina au portail. » |
+| **D’où vient le numéro de carte ?** | « Le serveur doit fabriquer le numéro de bibliothèque à l’inscription. La base empêche les doublons. La carte étudiante sert à vérifier la situation de Lina. » |
+| **Pourquoi l’adresse e-mail apparaît-elle dans les deux tables ?** | « Le schéma a une adresse de contact dans `adherent` et une adresse de connexion dans `utilisateur`. Lina donne une seule adresse. L’application doit maintenir les deux valeurs ensemble si elle change. » |
+| **Que se passe-t-il si le lien d’activation expire ?** | « Le parcours prévu renvoie un lien pour le même compte. Le dossier de Lina et ses prêts restent les mêmes. Le mécanisme du lien reste à développer. » |
+| **Que garde la base comme mot de passe ?** | « Le compte garde une version protégée du mot de passe. Le serveur compare le mot de passe saisi à cette valeur protégée lors de la connexion. » |
+| **Comment empêcher Lina de lire les prêts d’un autre adhérent ?** | « Le serveur part de son compte connecté et retrouve son dossier. Il vérifie que le prêt demandé appartient à ce dossier, même si le navigateur envoie un autre identifiant. » |
+| **Que veut dire désactiver un dossier ?** | « Il passe à `INACTIF` et bloque les nouveaux prêts et réservations. Ses coordonnées et son historique restent accessibles au personnel habilité selon la politique de conservation. » |
+| **Existe-t-il une table d’abonnement ?** | « Non. Pour l’adhésion, le dossier garde `date_validite`. Un renouvellement met cette date à jour sur la même ligne. Le projet ne prévoit pas de paiement d’abonnement. » |
+
+### Catalogue et copie physique
+
+| Question | Réponse à dire |
+|---|---|
+| **Pourquoi séparer `notice` et `exemplaire` ?** | « Je décris une édition une fois et j’identifie chaque objet par son code. Les copies d’une même édition partagent le titre, tout en ayant leurs propres prêts et leur propre emplacement. » |
+| **Quelle est la différence entre ISBN, cote, localisation et code d’exemplaire ?** | « L’ISBN identifie l’édition. La cote sert à classer le livre sur l’étiquette. La localisation indique où chercher la copie. Le code d’exemplaire identifie l’objet que je scanne. » |
+| **Pourquoi le code d’exemplaire n’est-il pas la clé primaire ?** | « La base utilise un identifiant interne stable comme clé. Le code peut être corrigé sans changer les liens des anciens prêts. Le code doit quand même rester unique. » |
+| **Pourquoi le statut physique `DISPONIBLE` ne garantit-il pas qu’un livre est libre ?** | « Il indique que la copie fait partie du fonds prêtable. Pour savoir si elle est libre maintenant, je regarde aussi si un prêt est en cours ou si elle est mise de côté pour une réservation. » |
+| **Pourquoi ne pas enregistrer un nombre de copies libres dans `notice` ?** | « Je le calcule à partir des copies, des prêts et des réservations. Si une copie revient et est immédiatement mise de côté, elle ne devient pas libre pour tout le monde. » |
+| **Que fait le système quand la couverture se détache ?** | « Le personnel place la copie dans l’état À remettre en état. La base l’écarte du prêt et de l’attribution d’une réservation jusqu’à ce qu’elle soit de nouveau prêtable. » |
+| **Le prix ou le code Dewey sont-ils obligatoires ?** | « Le prix de la copie peut rester vide. Si la bibliothèque utilise Dewey, son repère peut figurer dans la cote. On ne met plus de code Dewey sur la fiche genre. » |
+| **À quoi sert `notice.recherche` ?** | « PostgreSQL prépare des mots du titre, du sous-titre, du résumé et de la cote. Le serveur devra chercher avec une saisie préparée de la même façon, et compléter les recherches par auteur et par ISBN prévues au cahier. » |
+| **Que fait-on à l’import si deux lignes concernent la même édition ?** | « Je retrouve ou crée une seule notice. Si les deux codes sont différents et valides, je crée deux lignes d’exemplaire. Le mode simulation prévu sert à repérer les doublons et les erreurs avant écriture. » |
+
+### Prêt, retour, prolongation et réservations
+
+| Question | Réponse à dire |
+|---|---|
+| **Que contient vraiment une ligne de prêt ?** | « Le dossier qui a emprunté, la copie prise et les dates du prêt. Pour afficher le titre, je suis le lien depuis la copie vers la notice. » |
+| **Que vérifie le système avant de prêter ?** | « Il vérifie le dossier et sa validité, la suspension, le quota, les retards bloquants et la possibilité de prêter cette copie. L’application doit expliquer la cause du refus. » |
+| **Que se passe-t-il si deux agents prêtent la même copie ?** | « Un index d’unicité empêche deux prêts `EN_COURS` pour la même copie. Si les deux essaient en même temps, un seul prêt actif peut être enregistré. » |
+| **Pourquoi conserver l’échéance alors qu’elle a été calculée ?** | « C’est la date promise le jour du prêt. Si la règle de durée change, les anciennes échéances restent enregistrées. » |
+| **Pourquoi le code d’exemplaire suffit-il au retour ?** | « Ce code retrouve la copie et son seul prêt en cours. Le prêt contient déjà le dossier de l’emprunteur. Je complète la même ligne avec la date de retour. » |
+| **Comment calcule-t-on un retard ?** | « Si le prêt est encore ouvert et que la date du jour a dépassé l’échéance, le système affiche un retard. L’état en base reste `EN_COURS`. » |
+| **À quoi sert `nb_prolongations` ?** | « Au clic sur Prolonger, je compare le nombre déjà utilisé au maximum dans `parametre`. Si le prêt est encore ouvert, à temps et compatible avec la file, je modifie l’échéance et j’augmente le compteur sur la même ligne. » |
+| **Réserver et emprunter, quelle différence ?** | « Je réserve une édition pour entrer dans sa file. Au retrait, j’emprunte la copie qu’on m’a mise de côté. Deux lignes gardent ces événements différents. » |
+| **Si trois copies sont empruntées, laquelle choisit-on à la réservation ?** | « Aucune à ce moment-là. `exemplaire_id` est vide. Quand une copie prêtable se libère, le système peut l’attribuer au premier lecteur dans la file. » |
+| **Comment décide-t-on qui est premier ?** | « On trie les demandes par date de demande, puis par identifiant en cas d’égalité. La position se calcule, donc elle n’est pas à réécrire pour tous les lecteurs. » |
+| **Quand commencent les 48 heures ?** | « Lorsque la réservation devient `PRETE` et qu’une copie est mise de côté. Si Lina réserve lundi et qu’une copie lui est attribuée mercredi à 10 h, sa limite est vendredi à 10 h avec le réglage de 48 heures. » |
+| **Que devient la demande si Lina ne vient pas ou annule ?** | « Elle passe à `EXPIREE` ou `ANNULEE`. Si une copie était bloquée pour elle, on peut la proposer au suivant. Le script sait relancer la file à l’expiration. Le parcours d’annulation doit aussi déclencher ce contrôle. » |
+| **Puis-je réserver deux fois la même édition ?** | « Je peux retrouver d’anciennes demandes dans l’historique. La base interdit deux réservations actives pour le même dossier et la même notice. » |
+
+### Sanctions, notifications, réglages et pilotage
+
+| Question | Réponse à dire |
+|---|---|
+| **Quand crée-t-on une sanction de retard ?** | « Au retour tardif, on connaît le retard total. On lit le barème dans `parametre` et on écrit le motif et les dates dans `sanction`. Un retard en cours peut déjà bloquer un autre prêt selon le réglage. » |
+| **Pourquoi une sanction peut-elle ne pas pointer vers un prêt ?** | « Une décision manuelle, par exemple pour un abus documenté, peut concerner le dossier sans viser un emprunt précis. » |
+| **Pourquoi une table pour les réglages ?** | « L’administration peut changer une durée ou un quota avant un nouveau prêt. La prochaine opération lit la nouvelle valeur, et les échéances déjà données restent enregistrées. » |
+| **Pourquoi `jour_fermeture` si on connaît déjà les week-ends ?** | « Le week-end est un réglage hebdomadaire. Un inventaire ou Noël est une date précise. Le calcul vérifie les deux. » |
+| **Est-ce PostgreSQL qui envoie l’e-mail ?** | « La base prépare la ligne dans `notification`. Un programme Node.js à brancher doit retrouver l’adresse, remettre l’e-mail au serveur SMTP et mettre à jour le résultat. » |
+| **Quelle différence entre `type`, `canal` et `statut_envoi` ?** | « Le type dit pourquoi le message existe, par exemple une réservation prête. Le canal dit où il part. Le statut dit si le message est encore en attente, envoyé ou en échec. » |
+| **Comment éviter d’envoyer deux fois le même rappel ?** | « La base refuse deux lignes du même type pour le même prêt et le même jour. Le service d’envoi doit aussi gérer les incidents entre la remise à la messagerie et l’écriture du résultat. » |
+| **À quoi sert le journal si le prêt contient déjà le retour ?** | « Le prêt dit quand le livre a été rendu. Le journal explique quel compte a enregistré le retour, à quelle heure et ce qui a changé. Il suit certaines écritures, pas toutes les actions de l’application. » |
+| **Pourquoi `stat_jour` si on a déjà tous les prêts ?** | « Le tableau de bord peut lire une ligne de totaux par date. Pour retrouver un emprunt précis ou recalculer une série, je reviens aux tables d’origine. » |
+| **Pourquoi `stat_jour` et `jour_fermeture` n’ont-elles pas de FK ?** | « Chacune a une clé par date. Je consulte le calendrier pendant un calcul. Je calcule une statistique à partir de plusieurs opérations. Aucun de ces usages n’impose un lien vers une seule ligne de prêt. » |
+| **Quand une suggestion d’achat devient-elle un exemplaire ?** | « La tâche prévue signale un titre quand il y a au moins deux réservations actives et aucune copie libre, s’il n’y a pas de proposition déjà ouverte. Une personne autorisée décide de l’achat. On crée la copie séparément quand elle arrive. » |
+| **Que gagne-t-on à garder les anciennes lignes ?** | « On conserve les prêts rendus et l’historique d’une copie retirée. Un dossier désactivé reste consultable par le personnel habilité selon la durée définie par l’établissement. » |
+| **Qu’est-ce qui fonctionne déjà dans la base ?** | « Le schéma et ses contrôles existent, dont l’unicité du prêt actif, le retour, la file, certains rappels et calculs. L’inscription avec activation du compte, les tâches branchées, l’envoi des mails et les écrans restent à intégrer. » |
 
 ## 6. Ce qu’on peut affirmer sur le script
 
@@ -279,7 +362,7 @@ Le cahier décrit l’inscription et le portail. La création automatique du com
 
 | Ce qu’il vérifie | Ce qu’on peut lui expliquer |
 |---|---|
-| L’échéance du 21 décembre | L’exemple suit le calcul actuel de 14 jours ouvrés à partir du 1ᵉʳ décembre, avec les week-ends fermés et aucune fermeture exceptionnelle dans la période. Le cahier formule aussi une règle de report quand l’échéance tombe sur une fermeture. Le calcul du script et le report du cahier peuvent donner des dates différentes. Le cahier fait foi (`8, RM-13). |
+| L’échéance du 21 décembre | L’exemple suit le calcul actuel de 14 jours ouvrés à partir du 1ᵉʳ décembre, avec les week-ends fermés et aucune fermeture exceptionnelle dans la période. Le cahier formule aussi une règle de report quand l’échéance tombe sur une fermeture. Le calcul du script et le report du cahier peuvent donner des dates différentes. Le cahier fait foi (§8, RM-13). |
 | L’ordre des refus au comptoir | Le cahier donne l’ordre des vérifications. Le script peut produire un premier motif différent quand plusieurs vérifications échouent à la fois (F-CIR-02). |
 | La demande de réservation | Le cahier prévoit une demande sur une édition indisponible. Le parcours serveur doit compléter le contrôle de cette indisponibilité, ainsi que l’attribution après certaines annulations ou arrivées de copies (F-RES-01 et F-RES-04). |
 | Le retrait et l’expiration | Le script prépare le message et peut faire expirer la demande. L’application doit brancher l’envoi et programmer la vérification à la fréquence demandée par le cahier (F-RES-03 et RM-11). |
