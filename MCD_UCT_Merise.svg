@@ -248,17 +248,6 @@
 <polyline points="3260,1003 3260,1070 3085,1070 3085,1695 870,1695 870,1368" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
 <ellipse cx="1530" cy="1695" rx="79" ry="35" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
 <text x="1530" y="1704" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Traiter</text>
-<text x="64" y="1108" text-anchor="start" font-size="26" font-weight="700" fill="#126862" >RÉSERVATION ET RETRAIT</text>
-<text x="64" y="1168" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Une demande porte sur une notice.</text>
-<text x="64" y="1209" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >La première personne de la file reçoit</text>
-<text x="64" y="1250" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >une copie libre de cette notice.</text>
-<text x="64" y="1291" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Au retrait, le prêt enregistre la copie</text>
-<text x="64" y="1332" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >attribuée et son emprunteur.</text>
-<text x="1230" y="1160" text-anchor="start" font-size="26" font-weight="700" fill="#126862" >LECTURE DES LIENS</text>
-<text x="1230" y="1218" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Une copie peut être prêtée plusieurs fois</text>
-<text x="1230" y="1260" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >au fil du temps. À un instant donné, elle</text>
-<text x="1230" y="1302" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >ne peut être ni prêtée à deux lecteurs,</text>
-<text x="1230" y="1344" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >ni retenue pour deux réservations.</text>
 <polyline points="60,1772 3590,1772" stroke="#bdcecc" stroke-linejoin="round" fill="none" stroke-width="2"/>
 <text x="60" y="1849" text-anchor="start" font-size="30" font-weight="700" fill="#126862" >Identifiant</text>
 <text x="270" y="1849" text-anchor="start" font-size="28" font-weight="400" fill="#162f3d" >attribut souligné</text>
