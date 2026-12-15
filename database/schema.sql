@@ -246,6 +246,7 @@ CREATE TABLE IF NOT EXISTS exemplaire (
     prix            numeric(8,2),
     cree_le         timestamptz NOT NULL DEFAULT now(),
     modifie_le      timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_exemplaire_notice UNIQUE (id, notice_id),
     CONSTRAINT ck_exemplaire_prix CHECK (prix IS NULL OR prix >= 0)
 );
 
@@ -268,6 +269,7 @@ CREATE TABLE IF NOT EXISTS pret (
     notes            text,
     cree_le          timestamptz NOT NULL DEFAULT now(),
     modifie_le       timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_pret_adherent UNIQUE (id, adherent_id),
     CONSTRAINT ck_pret_dates CHECK (date_echeance > date_pret),
     CONSTRAINT ck_pret_retour CHECK (date_retour IS NULL OR date_retour >= date_pret),
     CONSTRAINT ck_pret_cloture CHECK (statut = 'EN_COURS' OR date_retour IS NOT NULL),
@@ -287,10 +289,17 @@ CREATE TABLE IF NOT EXISTS reservation (
     date_demande    timestamptz NOT NULL DEFAULT now(),
     statut          statut_reservation NOT NULL DEFAULT 'EN_ATTENTE',
     date_expiration timestamptz,
-    exemplaire_id   uuid REFERENCES exemplaire(id),
+    exemplaire_id   uuid,
     cree_le         timestamptz NOT NULL DEFAULT now(),
     modifie_le      timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT ck_reservation_expiration CHECK (statut <> 'PRETE' OR date_expiration IS NOT NULL)
+    CONSTRAINT fk_reservation_copie FOREIGN KEY (exemplaire_id, notice_id)
+        REFERENCES exemplaire(id, notice_id),
+    CONSTRAINT ck_reservation_affectation CHECK (
+        (exemplaire_id IS NULL) = (date_expiration IS NULL)
+        AND (statut <> 'EN_ATTENTE' OR exemplaire_id IS NULL)
+        AND (statut NOT IN ('PRETE', 'RETIREE', 'EXPIREE') OR exemplaire_id IS NOT NULL)
+        AND (date_expiration IS NULL OR date_expiration > date_demande)
+    )
 );
 
 COMMENT ON TABLE  reservation IS 'File FIFO par notice, ordonnée par date_demande puis id. Le rang affiché est calculé dans vue_file_attente.';
@@ -301,13 +310,16 @@ COMMENT ON TABLE  reservation IS 'File FIFO par notice, ordonnée par date_deman
 CREATE TABLE IF NOT EXISTS sanction (
     id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     adherent_id uuid NOT NULL REFERENCES adherent(id),
-    pret_id     uuid REFERENCES pret(id),
+    pret_id     uuid,
     type        type_sanction NOT NULL,
     motif       varchar(255) NOT NULL,
     date_debut  date NOT NULL DEFAULT current_date,
     date_fin    date NOT NULL,
     levee_par   uuid REFERENCES utilisateur(id),
     cree_le     timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT fk_sanction_emprunteur FOREIGN KEY (pret_id, adherent_id)
+        REFERENCES pret(id, adherent_id),
+    CONSTRAINT ck_sanction_retard CHECK (type <> 'RETARD' OR pret_id IS NOT NULL),
     CONSTRAINT ck_sanction_dates CHECK (date_fin >= date_debut)
 );
 
@@ -319,14 +331,17 @@ COMMENT ON TABLE  sanction IS 'Source de vérité de la suspension. RM-09 : 1 jo
 CREATE TABLE IF NOT EXISTS notification (
     id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     adherent_id    uuid NOT NULL REFERENCES adherent(id),
-    pret_id        uuid REFERENCES pret(id),
-    reservation_id uuid REFERENCES reservation(id),
+    empreinte      bytea,  -- dédoublonnage des alertes, sans relation vers une opération
     type           type_notification NOT NULL,
     canal          canal_notification NOT NULL DEFAULT 'EMAIL',
     statut_envoi   statut_envoi NOT NULL DEFAULT 'EN_ATTENTE',
     date_envoi     timestamptz NOT NULL DEFAULT now(),
     jour_envoi     date GENERATED ALWAYS AS ((date_envoi AT TIME ZONE 'Europe/Paris')::date) STORED,
     contenu        text,
+    CONSTRAINT ck_notification_empreinte CHECK (
+        type NOT IN ('ALERTE_J3','ALERTE_J1','RELANCE_J1','RELANCE_J7','RELANCE_J15')
+        OR empreinte IS NOT NULL
+    ),
     cree_le        timestamptz NOT NULL DEFAULT now()
 );
 
@@ -364,34 +379,16 @@ CREATE TABLE IF NOT EXISTS journal_audit (
 COMMENT ON TABLE  journal_audit IS 'Ajout seul : aucun UPDATE ni DELETE n''est autorisé, même pour un administrateur (trigger + privilèges).';
 
 -- -----------------------------------------------------------------------------
---  2.13 stat_jour — agrégats décisionnels
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS stat_jour (
-    jour                date PRIMARY KEY,
-    nb_prets            integer NOT NULL DEFAULT 0,
-    nb_retours          integer NOT NULL DEFAULT 0,
-    nb_retards          integer NOT NULL DEFAULT 0,
-    nb_adherents_actifs integer NOT NULL DEFAULT 0,
-    nb_reservations     integer NOT NULL DEFAULT 0,
-    maj_le              timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT ck_stat_jour_positif CHECK (
-        nb_prets >= 0 AND nb_retours >= 0 AND nb_retards >= 0
-        AND nb_adherents_actifs >= 0 AND nb_reservations >= 0
-    )
-);
-
-COMMENT ON COLUMN stat_jour.nb_retards IS 'Prêts en retard au soir de ce jour (stock), pas le nombre de nouveaux retards.';
-
--- -----------------------------------------------------------------------------
---  2.14 jour_fermeture — calendrier d'ouverture (RM-13)
+--  2.13 jour_fermeture — calendrier d'ouverture (RM-13)
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS jour_fermeture (
     jour    date PRIMARY KEY,
-    libelle varchar(120) NOT NULL
+    libelle varchar(120) NOT NULL,
+    modifie_par uuid NOT NULL REFERENCES utilisateur(id)
 );
 
 -- -----------------------------------------------------------------------------
---  2.15 suggestion_acquisition — sentinelle de rupture (F-INN-03)
+--  2.14 suggestion_acquisition — sentinelle de rupture (F-INN-03)
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS suggestion_acquisition (
     id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -435,15 +432,16 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_reservation_active
     WHERE statut IN ('EN_ATTENTE', 'PRETE');
 CREATE INDEX IF NOT EXISTS ix_reservation_file ON reservation (notice_id, date_demande, id)
     WHERE statut IN ('EN_ATTENTE', 'PRETE');
-CREATE INDEX IF NOT EXISTS ix_reservation_exemplaire_prete ON reservation (exemplaire_id)
+CREATE UNIQUE INDEX IF NOT EXISTS ux_reservation_exemplaire_prete ON reservation (exemplaire_id)
     WHERE statut = 'PRETE' AND exemplaire_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS ix_reservation_adherent ON reservation (adherent_id, statut);
 
 -- Sanctions et notifications
+CREATE UNIQUE INDEX IF NOT EXISTS ux_sanction_retard ON sanction (pret_id) WHERE type = 'RETARD';
 CREATE INDEX IF NOT EXISTS ix_sanction_adherent ON sanction (adherent_id, date_fin);
 CREATE UNIQUE INDEX IF NOT EXISTS ux_notification_jour
-    ON notification (pret_id, type, jour_envoi)
-    WHERE pret_id IS NOT NULL;
+    ON notification (empreinte, type, jour_envoi)
+    WHERE empreinte IS NOT NULL;
 CREATE INDEX IF NOT EXISTS ix_notification_adherent ON notification (adherent_id, date_envoi DESC);
 
 -- Journal
@@ -451,6 +449,9 @@ CREATE INDEX IF NOT EXISTS ix_journal_entite ON journal_audit (entite, entite_id
 CREATE INDEX IF NOT EXISTS ix_journal_acteur ON journal_audit (acteur_id, horodatage DESC);
 
 -- Pilotage
+CREATE INDEX IF NOT EXISTS ix_pret_depart ON pret (date_pret);
+CREATE INDEX IF NOT EXISTS ix_pret_retour ON pret (date_retour) WHERE statut = 'TERMINE';
+CREATE INDEX IF NOT EXISTS ix_reservation_demande ON reservation (date_demande);
 CREATE INDEX IF NOT EXISTS ix_suggestion_statut ON suggestion_acquisition (statut, cree_le DESC);
 
 -- =============================================================================
@@ -747,7 +748,7 @@ DECLARE
     v_reserve_pour_lui boolean;
 BEGIN
     -- 1. Le dossier existe et est actif.
-    SELECT * INTO v_adherent FROM adherent WHERE id = p_adherent_id;
+    SELECT * INTO v_adherent FROM adherent WHERE id = p_adherent_id FOR UPDATE;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Adhérent introuvable (%).', p_adherent_id USING ERRCODE = 'P0001';
     END IF;
@@ -785,7 +786,8 @@ BEGIN
     END IF;
 
     -- 6 et 7. L'exemplaire est prêtable et n'a pas déjà un prêt ouvert.
-    SELECT * INTO v_exemplaire FROM exemplaire WHERE id = p_exemplaire_id;
+    PERFORM 1 FROM notice WHERE id = (SELECT notice_id FROM exemplaire WHERE id = p_exemplaire_id) FOR UPDATE;
+    SELECT * INTO v_exemplaire FROM exemplaire WHERE id = p_exemplaire_id FOR UPDATE;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Exemplaire introuvable (%).', p_exemplaire_id USING ERRCODE = 'P0001';
     END IF;
@@ -797,7 +799,9 @@ BEGIN
         WHERE r.adherent_id = p_adherent_id
           AND r.statut = 'PRETE'
           AND r.notice_id = v_exemplaire.notice_id
-          AND (r.exemplaire_id IS NULL OR r.exemplaire_id = p_exemplaire_id)
+          AND r.exemplaire_id = p_exemplaire_id
+          AND r.date_expiration > now()
+        FOR UPDATE
     ) INTO v_reserve_pour_lui;
 
     IF v_exemplaire.statut IN ('PERDU', 'RETIRE') THEN
@@ -812,7 +816,14 @@ BEGIN
         RAISE EXCEPTION 'Un prêt est déjà ouvert sur l''exemplaire %.', v_exemplaire.code_exemplaire
             USING ERRCODE = 'P0001';
     END IF;
-    IF NOT fn_exemplaire_disponible(p_exemplaire_id) AND NOT v_reserve_pour_lui THEN
+    IF NOT v_reserve_pour_lui AND EXISTS (
+        SELECT 1 FROM reservation WHERE notice_id = v_exemplaire.notice_id
+        AND (statut = 'EN_ATTENTE' OR (statut = 'PRETE' AND adherent_id = p_adherent_id))
+    ) THEN
+        RAISE EXCEPTION 'Servir la file et scanner la copie attribuée avant le prêt.';
+    END IF;
+    IF v_exemplaire.statut <> 'DISPONIBLE'
+       OR (NOT fn_exemplaire_disponible(p_exemplaire_id) AND NOT v_reserve_pour_lui) THEN
         RAISE EXCEPTION 'Exemplaire % non disponible (statut %).', v_exemplaire.code_exemplaire, v_exemplaire.statut
             USING ERRCODE = 'P0001';
     END IF;
@@ -850,23 +861,11 @@ LANGUAGE plpgsql
 AS $$
 DECLARE
     v_notice   uuid;
-    v_res      reservation%ROWTYPE;
 BEGIN
     SELECT notice_id INTO v_notice FROM exemplaire WHERE id = NEW.exemplaire_id;
-
-    SELECT * INTO v_res
-    FROM reservation
-    WHERE notice_id = v_notice
-      AND adherent_id = NEW.adherent_id
-      AND statut IN ('EN_ATTENTE', 'PRETE')
-    ORDER BY date_demande, id
-    LIMIT 1;
-
-    IF FOUND THEN
-        UPDATE reservation SET statut = 'RETIREE' WHERE id = v_res.id;
-        -- La réservation libère automatiquement sa copie si elle n'a pas
-        -- été empruntée : la disponibilité est calculée depuis la réservation.
-    END IF;
+    UPDATE reservation SET statut = 'RETIREE'
+    WHERE statut = 'PRETE' AND adherent_id = NEW.adherent_id
+      AND exemplaire_id = NEW.exemplaire_id AND date_expiration > now();
 
     PERFORM fn_servir_reservations(v_notice);
     RETURN NULL;
@@ -928,9 +927,10 @@ BEGIN
 
     IF NEW.statut = 'PERDU' THEN
         UPDATE exemplaire SET statut = 'PERDU' WHERE id = NEW.exemplaire_id;
-        INSERT INTO notification (adherent_id, pret_id, type, contenu)
-        VALUES (NEW.adherent_id, NEW.id, 'DOCUMENT_PERDU',
-                'Exemplaire déclaré perdu. Le fonds est mis à jour, l''historique conservé.');
+        INSERT INTO notification (adherent_id, type, contenu)
+        SELECT NEW.adherent_id, 'DOCUMENT_PERDU',
+               format('L’exemplaire de « %s » a été déclaré perdu.', titre)
+        FROM notice WHERE id = v_notice;
         RETURN NULL;
     END IF;
 
@@ -1040,11 +1040,11 @@ DECLARE
     v_adherent adherent%ROWTYPE;
     v_actives  integer;
 BEGIN
-    SELECT * INTO v_adherent FROM adherent WHERE id = NEW.adherent_id;
+    SELECT * INTO v_adherent FROM adherent WHERE id = NEW.adherent_id FOR UPDATE;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Adhérent introuvable.' USING ERRCODE = 'P0002';
     END IF;
-    IF v_adherent.statut = 'INACTIF' OR v_adherent.statut = 'EXPIRE'
+    IF v_adherent.statut <> 'ACTIF'
        OR v_adherent.date_validite < current_date THEN
         RAISE EXCEPTION 'Dossier non valide : réservation refusée.' USING ERRCODE = 'P0001';
     END IF;
@@ -1069,9 +1069,43 @@ BEGIN
         RAISE EXCEPTION 'Ce lecteur a déjà un exemplaire de ce titre en prêt.' USING ERRCODE = 'P0001';
     END IF;
 
-    NEW.statut := 'EN_ATTENTE';
+    IF NEW.statut <> 'EN_ATTENTE' OR NEW.exemplaire_id IS NOT NULL OR NEW.date_expiration IS NOT NULL THEN
+        RAISE EXCEPTION 'Une demande commence en attente, sans copie ni échéance.';
+    END IF;
+    PERFORM 1 FROM notice WHERE id = NEW.notice_id AND statut = 'ACTIVE' FOR UPDATE;
+    IF NOT FOUND OR EXISTS (SELECT 1 FROM exemplaire WHERE notice_id = NEW.notice_id
+                            AND fn_exemplaire_disponible(id)) THEN
+        RAISE EXCEPTION 'La réservation exige une notice active sans copie libre.';
+    END IF;
     NEW.date_demande := coalesce(NEW.date_demande, now());
 
+    RETURN NEW;
+END $$;
+
+-- Une affectation correspond à une seule copie, conservée dans l'historique.
+CREATE OR REPLACE FUNCTION fn_reservation_avant_update()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF (NEW.id, NEW.notice_id, NEW.adherent_id, NEW.date_demande)
+       IS DISTINCT FROM (OLD.id, OLD.notice_id, OLD.adherent_id, OLD.date_demande)
+       OR OLD.statut IN ('RETIREE', 'EXPIREE', 'ANNULEE') THEN
+        RAISE EXCEPTION 'Impossible de réécrire la demande ou une réservation clôturée.';
+    END IF;
+    IF OLD.statut = 'EN_ATTENTE' AND NEW.statut = 'PRETE' THEN
+        PERFORM 1 FROM exemplaire WHERE id = NEW.exemplaire_id FOR UPDATE;
+        IF NOT fn_exemplaire_disponible(NEW.exemplaire_id) OR NEW.date_expiration <= now()
+           OR EXISTS (SELECT 1 FROM reservation WHERE notice_id = OLD.notice_id
+                      AND statut = 'EN_ATTENTE' AND (date_demande, id) < (OLD.date_demande, OLD.id)) THEN
+            RAISE EXCEPTION 'Attribution impossible. Vérifier la file, la copie et le délai.';
+        END IF;
+    ELSIF (NEW.exemplaire_id, NEW.date_expiration) IS DISTINCT FROM (OLD.exemplaire_id, OLD.date_expiration)
+       OR NOT (NEW.statut = 'ANNULEE'
+           OR (OLD.statut = 'PRETE' AND NEW.statut = 'EXPIREE' AND OLD.date_expiration <= now())
+           OR (OLD.statut = 'PRETE' AND NEW.statut = 'RETIREE' AND OLD.date_expiration > now()
+               AND EXISTS (SELECT 1 FROM pret WHERE exemplaire_id = OLD.exemplaire_id
+                           AND adherent_id = OLD.adherent_id AND statut = 'EN_COURS'))) THEN
+        RAISE EXCEPTION 'Transition de réservation incompatible avec le prêt ou le délai.';
+    END IF;
     RETURN NEW;
 END $$;
 
@@ -1086,6 +1120,7 @@ DECLARE
     v_nb        integer := 0;
     v_delai_h   integer;
 BEGIN
+    PERFORM 1 FROM notice WHERE id = p_notice_id FOR UPDATE;
     v_delai_h := fn_param_int('reservation_delai_retrait_heures');
 
     LOOP
@@ -1093,7 +1128,7 @@ BEGIN
         FROM reservation
         WHERE notice_id = p_notice_id AND statut = 'EN_ATTENTE'
         ORDER BY date_demande, id
-        LIMIT 1;
+        LIMIT 1 FOR UPDATE;
         EXIT WHEN NOT FOUND;
 
         SELECT e.id INTO v_ex
@@ -1103,23 +1138,49 @@ BEGIN
           AND NOT EXISTS (SELECT 1 FROM pret p WHERE p.exemplaire_id = e.id AND p.statut = 'EN_COURS')
           AND NOT EXISTS (SELECT 1 FROM reservation r WHERE r.exemplaire_id = e.id AND r.statut = 'PRETE')
         ORDER BY e.code_exemplaire
-        LIMIT 1;
+        LIMIT 1 FOR UPDATE;
         EXIT WHEN v_ex IS NULL;
 
         UPDATE reservation
         SET statut = 'PRETE',
             exemplaire_id = v_ex,
             date_expiration = now() + make_interval(hours => v_delai_h)
-        WHERE id = v_res.id;
+        WHERE id = v_res.id
+        RETURNING * INTO v_res;
 
-        INSERT INTO notification (adherent_id, reservation_id, type, contenu)
-        VALUES (v_res.adherent_id, v_res.id, 'RESERVATION_DISPONIBLE',
-                format('Votre réservation est disponible au comptoir sous %s heures.', v_delai_h));
+        INSERT INTO notification (adherent_id, type, contenu)
+        SELECT v_res.adherent_id, 'RESERVATION_DISPONIBLE',
+               format('« %s » est disponible au comptoir jusqu’au %s (heure de Paris).',
+                      titre, to_char(v_res.date_expiration AT TIME ZONE 'Europe/Paris', 'DD/MM/YYYY à HH24:MI'))
+        FROM notice WHERE id = p_notice_id;
 
         v_nb := v_nb + 1;
     END LOOP;
 
     RETURN v_nb;
+END $$;
+
+-- F-RES-04. Une annulation libère la copie pour la suite de la file.
+CREATE OR REPLACE FUNCTION fn_apres_annulation()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    PERFORM fn_servir_reservations(NEW.notice_id);
+    RETURN NULL;
+END $$;
+
+CREATE OR REPLACE FUNCTION fn_proteger_copie()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.notice_id <> OLD.notice_id AND EXISTS (SELECT 1 FROM pret WHERE exemplaire_id = OLD.id) THEN
+        RAISE EXCEPTION 'Une copie déjà prêtée conserve sa notice.';
+    END IF;
+    IF NEW.statut <> 'DISPONIBLE' AND (
+        EXISTS (SELECT 1 FROM reservation WHERE exemplaire_id = OLD.id AND statut = 'PRETE')
+        OR EXISTS (SELECT 1 FROM pret WHERE exemplaire_id = OLD.id AND statut = 'EN_COURS')
+    ) THEN
+        RAISE EXCEPTION 'Clôturer le prêt ou libérer la réservation avant de changer le statut.';
+    END IF;
+    RETURN NEW;
 END $$;
 
 -- 6.9 Sanction de retard (RM-09) : idempotente par prêt.
@@ -1158,9 +1219,12 @@ BEGIN
         current_date + v_jours
     );
 
-    INSERT INTO notification (adherent_id, pret_id, type, contenu)
-    VALUES (v_pret.adherent_id, p_pret_id, 'SANCTION_RETARD',
-            format('Retard de %s jour(s) : suspension de %s jour(s).', p_jours_retard, v_jours));
+    INSERT INTO notification (adherent_id, type, contenu)
+    SELECT v_pret.adherent_id, 'SANCTION_RETARD',
+           format('« %s » a été rendu avec %s jour(s) de retard. Suspension de %s jour(s).',
+                  n.titre, p_jours_retard, v_jours)
+    FROM exemplaire e JOIN notice n ON n.id = e.notice_id
+    WHERE e.id = v_pret.exemplaire_id;
 END $$;
 
 -- =============================================================================
@@ -1178,7 +1242,7 @@ DECLARE
 BEGIN
     FOR v_res IN
         SELECT * FROM reservation
-        WHERE statut = 'PRETE' AND date_expiration < now()
+        WHERE statut = 'PRETE' AND date_expiration <= now()
         FOR UPDATE
     LOOP
         UPDATE reservation SET statut = 'EXPIREE' WHERE id = v_res.id;
@@ -1200,7 +1264,7 @@ DECLARE
     v_ajout integer;
 BEGIN
     WITH cibles AS (
-        SELECT p.id, p.adherent_id,
+        SELECT p.id, p.adherent_id, p.exemplaire_id, p.date_echeance,
                CASE
                    WHEN p.date_echeance = p_jour + 3 THEN 'ALERTE_J3'::type_notification
                    WHEN p.date_echeance = p_jour + 1 THEN 'ALERTE_J1'::type_notification
@@ -1209,17 +1273,20 @@ BEGIN
         WHERE p.statut = 'EN_COURS'
           AND p.date_echeance IN (p_jour + 1, p_jour + 3)
     )
-    INSERT INTO notification (adherent_id, pret_id, type, contenu)
-    SELECT c.adherent_id, c.id, c.type,
-           'Votre emprunt arrive à échéance. Pensez à le rendre ou à le prolonger.'
+    INSERT INTO notification (adherent_id, empreinte, type, contenu)
+    SELECT c.adherent_id, sha256(uuid_send(c.id)), c.type,
+           format('« %s » est à rendre le %s. Pensez à le rendre ou à le prolonger.',
+                  n.titre, to_char(c.date_echeance, 'DD/MM/YYYY'))
     FROM cibles c
+    JOIN exemplaire e ON e.id = c.exemplaire_id
+    JOIN notice n ON n.id = e.notice_id
     WHERE c.type IS NOT NULL
     ON CONFLICT DO NOTHING;
     GET DIAGNOSTICS v_ajout = ROW_COUNT;
     v_nb := v_nb + v_ajout;
 
     WITH cibles AS (
-        SELECT p.id, p.adherent_id, (p_jour - p.date_echeance) AS retard,
+        SELECT p.id, p.adherent_id, p.exemplaire_id, p.date_echeance, (p_jour - p.date_echeance) AS retard,
                CASE
                    WHEN (p_jour - p.date_echeance) = 1  THEN 'RELANCE_J1'::type_notification
                    WHEN (p_jour - p.date_echeance) = 7  THEN 'RELANCE_J7'::type_notification
@@ -1229,10 +1296,12 @@ BEGIN
         WHERE p.statut = 'EN_COURS'
           AND p.date_echeance < p_jour
     )
-    INSERT INTO notification (adherent_id, pret_id, type, contenu)
-    SELECT c.adherent_id, c.id, c.type,
-           format('Emprunt en retard de %s jour(s). Merci de le rapporter.', c.retard)
+    INSERT INTO notification (adherent_id, empreinte, type, contenu)
+    SELECT c.adherent_id, sha256(uuid_send(c.id)), c.type,
+           format('« %s » est en retard de %s jour(s). Merci de le rapporter.', n.titre, c.retard)
     FROM cibles c
+    JOIN exemplaire e ON e.id = c.exemplaire_id
+    JOIN notice n ON n.id = e.notice_id
     WHERE c.type IS NOT NULL
     ON CONFLICT DO NOTHING;
     GET DIAGNOSTICS v_ajout = ROW_COUNT;
@@ -1241,32 +1310,7 @@ BEGIN
     RETURN v_nb;
 END $$;
 
--- 7.3 Agrégats du tableau de bord (§11.4).
-CREATE OR REPLACE FUNCTION fn_rafraichir_stat_jour(p_jour date DEFAULT current_date - 1)
-RETURNS void
-LANGUAGE plpgsql
-AS $$
-BEGIN
-    INSERT INTO stat_jour (jour, nb_prets, nb_retours, nb_retards, nb_adherents_actifs, nb_reservations)
-    VALUES (
-        p_jour,
-        (SELECT count(*) FROM pret WHERE date_pret = p_jour),
-        (SELECT count(*) FROM pret WHERE date_retour = p_jour),
-        (SELECT count(*) FROM pret WHERE statut = 'EN_COURS' AND date_echeance < p_jour),
-        (SELECT count(DISTINCT adherent_id) FROM pret
-         WHERE date_pret <= p_jour AND (date_retour IS NULL OR date_retour >= p_jour)),
-        (SELECT count(*) FROM reservation WHERE date_demande::date = p_jour)
-    )
-    ON CONFLICT (jour) DO UPDATE
-    SET nb_prets            = EXCLUDED.nb_prets,
-        nb_retours          = EXCLUDED.nb_retours,
-        nb_retards          = EXCLUDED.nb_retards,
-        nb_adherents_actifs = EXCLUDED.nb_adherents_actifs,
-        nb_reservations     = EXCLUDED.nb_reservations,
-        maj_le              = now();
-END $$;
-
--- 7.4 Recale les statuts d'affichage des adhérents. La source de vérité reste
+-- 7.3 Recale les statuts d'affichage des adhérents. La source de vérité reste
 --     `sanction` : ce champ n'est qu'un raccourci pour les listes.
 CREATE OR REPLACE FUNCTION fn_synchroniser_statuts_adherents()
 RETURNS integer
@@ -1298,7 +1342,7 @@ BEGIN
     RETURN v_nb;
 END $$;
 
--- 7.5 Sentinelle de rupture (F-INN-03) : titres saturés de réservations.
+-- 7.4 Sentinelle de rupture (F-INN-03) : titres saturés de réservations.
 CREATE OR REPLACE FUNCTION fn_generer_suggestions()
 RETURNS integer
 LANGUAGE plpgsql
@@ -1346,6 +1390,18 @@ BEGIN
 EXCEPTION
     WHEN invalid_text_representation THEN
         RETURN NULL;
+END $$;
+
+-- F-ADM-07. L'API fixe app.acteur_id depuis la session authentifiée.
+CREATE OR REPLACE FUNCTION fn_fermeture_admin()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.modifie_par := fn_acteur_courant();
+    IF NOT EXISTS (SELECT 1 FROM utilisateur WHERE id = NEW.modifie_par
+                   AND role = 'ADMIN' AND statut = 'ACTIF') THEN
+        RAISE EXCEPTION 'La gestion des fermetures exige un administrateur actif.' USING ERRCODE = '42501';
+    END IF;
+    RETURN NEW;
 END $$;
 
 -- 8.2 Journalisation générique (inspirée des triggers métier du dépôt de
@@ -1515,6 +1571,35 @@ DROP TRIGGER IF EXISTS trg_30_reservation_apres_update ON reservation;
 DROP FUNCTION IF EXISTS fn_reservation_apres_update();
 DROP FUNCTION IF EXISTS fn_renumeroter_file(uuid);
 
+DROP TRIGGER IF EXISTS trg_15_reservation_avant_update ON reservation;
+CREATE TRIGGER trg_15_reservation_avant_update
+    BEFORE UPDATE ON reservation FOR EACH ROW EXECUTE FUNCTION fn_reservation_avant_update();
+
+DROP TRIGGER IF EXISTS trg_10_fermeture_admin ON jour_fermeture;
+CREATE TRIGGER trg_10_fermeture_admin
+    BEFORE INSERT OR UPDATE ON jour_fermeture FOR EACH ROW EXECUTE FUNCTION fn_fermeture_admin();
+
+DROP TRIGGER IF EXISTS trg_40_fermeture_audit ON jour_fermeture;
+CREATE TRIGGER trg_40_fermeture_audit
+    AFTER INSERT OR UPDATE ON jour_fermeture FOR EACH ROW EXECUTE FUNCTION fn_audit_generique();
+
+DROP TRIGGER IF EXISTS trg_30_fermeture_interdire_suppression ON jour_fermeture;
+CREATE TRIGGER trg_30_fermeture_interdire_suppression
+    BEFORE DELETE ON jour_fermeture FOR EACH ROW EXECUTE FUNCTION fn_interdire_suppression();
+
+DROP TRIGGER IF EXISTS trg_30_reservation_interdire_suppression ON reservation;
+CREATE TRIGGER trg_30_reservation_interdire_suppression
+    BEFORE DELETE ON reservation FOR EACH ROW EXECUTE FUNCTION fn_interdire_suppression();
+
+DROP TRIGGER IF EXISTS trg_30_apres_annulation ON reservation;
+CREATE TRIGGER trg_30_apres_annulation
+    AFTER UPDATE ON reservation FOR EACH ROW WHEN (NEW.statut = 'ANNULEE')
+    EXECUTE FUNCTION fn_apres_annulation();
+
+DROP TRIGGER IF EXISTS trg_15_proteger_copie ON exemplaire;
+CREATE TRIGGER trg_15_proteger_copie
+    BEFORE UPDATE OF statut, notice_id ON exemplaire FOR EACH ROW EXECUTE FUNCTION fn_proteger_copie();
+
 -- Protections
 DROP TRIGGER IF EXISTS trg_30_adherent_interdire_suppression ON adherent;
 CREATE TRIGGER trg_30_adherent_interdire_suppression
@@ -1629,6 +1714,7 @@ FROM notice n
 LEFT JOIN exemplaire e ON e.notice_id = n.id
 GROUP BY n.id;
 
+DROP VIEW IF EXISTS vue_retard;
 DROP VIEW IF EXISTS vue_pret;
 CREATE VIEW vue_pret AS
 SELECT p.id,
@@ -1658,7 +1744,6 @@ JOIN adherent a    ON a.id = p.adherent_id
 JOIN exemplaire e  ON e.id = p.exemplaire_id
 JOIN notice n      ON n.id = e.notice_id;
 
-DROP VIEW IF EXISTS vue_retard;
 CREATE VIEW vue_retard AS
 SELECT *
 FROM vue_pret
@@ -1734,6 +1819,37 @@ FROM notice n
 LEFT JOIN exemplaire e ON e.notice_id = n.id
 LEFT JOIN pret p       ON p.exemplaire_id = e.id
 GROUP BY n.id;
+
+-- F-STA-04/05. Période inclusive, jours sans mouvement compris.
+-- Chaque série est agrégée séparément pour éviter les produits de jointure.
+CREATE OR REPLACE FUNCTION fn_statistiques_periode(p_debut date, p_fin date)
+RETURNS TABLE (jour date, nb_prets bigint, cumul_prets bigint, nb_retours bigint,
+               nb_reservations bigint, nb_retards bigint, nb_adherents_actifs bigint)
+LANGUAGE sql STABLE AS $$
+    WITH jours AS (
+        SELECT p_debut + i AS j FROM generate_series(0, p_fin - p_debut) AS i
+    ), departs AS (
+        SELECT date_pret AS j, count(*) AS nb FROM pret
+        WHERE date_pret BETWEEN p_debut AND p_fin GROUP BY date_pret
+    ), retours AS (
+        SELECT date_retour AS j, count(*) AS nb FROM pret
+        WHERE statut = 'TERMINE' AND date_retour BETWEEN p_debut AND p_fin GROUP BY date_retour
+    ), demandes AS (
+        SELECT (date_demande AT TIME ZONE 'Europe/Paris')::date AS j, count(*) AS nb
+        FROM reservation
+        WHERE date_demande >= (p_debut::timestamp AT TIME ZONE 'Europe/Paris')
+          AND date_demande < ((p_fin + 1)::timestamp AT TIME ZONE 'Europe/Paris')
+        GROUP BY 1
+    )
+    SELECT j, coalesce(d.nb, 0), sum(coalesce(d.nb, 0)) OVER (ORDER BY j)::bigint,
+           coalesce(r.nb, 0), coalesce(a.nb, 0),
+           (SELECT count(*) FROM pret WHERE date_echeance < j AND (date_retour IS NULL OR date_retour > j)),
+           (SELECT count(DISTINCT adherent_id) FROM pret
+            WHERE date_pret > j - interval '12 months' AND date_pret <= j)
+    FROM jours LEFT JOIN departs d USING (j) LEFT JOIN retours r USING (j)
+               LEFT JOIN demandes a USING (j)
+    ORDER BY j;
+$$;
 
 -- Top des titres sur une période : une fonction, car la période est un argument.
 CREATE OR REPLACE FUNCTION fn_top_notices(
@@ -1813,7 +1929,6 @@ COMMIT;
 --      SELECT fn_expirer_reservations();
 --      SELECT fn_synchroniser_statuts_adherents();
 --  Chaque nuit :
---      SELECT fn_rafraichir_stat_jour(current_date - 1);
 --      SELECT fn_generer_suggestions();
 --
 -- =============================================================================

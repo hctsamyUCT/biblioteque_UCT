@@ -410,7 +410,7 @@ L'ordre n'est pas cosmétique : **il détermine le message affiché**. Un biblio
 
 **À quoi ça sert :** transformer l'historique de prêt en décisions documentaires.
 
-**Comment ça se passe :** le tableau de bord lit des agrégats préparés (et non la table des prêts en entier), ce qui reste instantané même avec des dizaines de milliers de lignes. Voir §11.3 pour le détail du mécanisme.
+Le serveur contrôle les droits et la période. PostgreSQL calcule les indicateurs demandés directement à partir des opérations (§11.4).
 
 | ID | Fonction | Description | Priorité |
 | :--- | :--- | :--- | :-: |
@@ -597,19 +597,15 @@ C'est ce qui rend la boucle vertueuse : **plus le bibliothécaire travaille, plu
 
 ### 11.4 Le flux vers les statistiques
 
-Le tableau de bord **ne lit jamais** la table `pret` en entier : ce serait lent et inutile. Trois niveaux :
+Le responsable choisit une période. Après contrôle du rôle et des dates, l’API appelle `fn_statistiques_periode($1, $2)` avec deux dates incluses et renvoie la série à Chart.js. Aucun total journalier n’est enregistré.
 
-```
-pret  ──(job quotidien)──▶  stat_jour  ──▶  graphiques et KPI
-  │                                              ▲
-  └──(vues matérialisées : top titres, rotation)──┘
-```
-
-| Mécanisme | Rôle | Fréquence |
-| :--- | :--- | :--- |
-| `stat_jour` | Agrégat par jour : nombre de prêts, retours, retards, actifs | Job quotidien (ou après chaque transaction) |
-| Vues matérialisées | Classements coûteux (top titres, rotation par rayon) | Rafraîchies après chaque circulation ou toutes les N minutes |
-| Requêtes directes | Chiffres du jour, liste des retards | À la demande |
+| Mesure | Source et calcul |
+|---|---|
+| Prêts et cumul | Départs par date et somme progressive depuis le début de la période. Les jours sans mouvement restent visibles. |
+| Retours et demandes | Retours terminés par date de retour, demandes par date de création en heure de Paris. Les pertes sont exclues des retours. |
+| Retards | Échéance dépassée et prêt encore ouvert à la fin de la journée étudiée. |
+| Usagers actifs | Emprunteurs distincts sur les douze mois précédant chaque fin de journée. |
+| Situation actuelle et classement | `vue_kpi` donne les compteurs instantanés. `fn_top_notices` classe les titres sur la période. |
 
 ### 11.5 Les traitements planifiés
 
@@ -619,7 +615,6 @@ pret  ──(job quotidien)──▶  stat_jour  ──▶  graphiques et KPI
 | Relances de retard | Quotidien, 8 h | Envoie J+1, J+7, J+15 |
 | Expiration des réservations | Toutes les heures | Passe `PRETE` → `EXPIREE` après 48 h |
 | Calcul des suspensions | À la clôture d'un prêt en retard | Crée la `sanction` |
-| Agrégats statistiques | Quotidien, nuit | Alimente `stat_jour` |
 
 ### 11.6 Trois règles qui protègent la donnée
 
@@ -637,31 +632,19 @@ pret  ──(job quotidien)──▶  stat_jour  ──▶  graphiques et KPI
 
 ### 12.1 Vue d'ensemble du modèle
 
-```mermaid
-erDiagram
-    UTILISATEUR ||--o| ADHERENT : "compte de"
-    NOTICE ||--o{ EXEMPLAIRE : "possede"
-    NOTICE ||--o{ NOTICE_AUTEUR : "ecrit par"
-    AUTEUR ||--o{ NOTICE_AUTEUR : "signe"
-    NOTICE ||--o{ NOTICE_GENRE : "classe dans"
-    GENRE ||--o{ NOTICE_GENRE : "regroupe"
-    EXEMPLAIRE ||--o{ PRET : "est prete dans"
-    ADHERENT ||--o{ PRET : "emprunte"
-    ADHERENT ||--o{ RESERVATION : "demande"
-    NOTICE ||--o{ RESERVATION : "concerne"
-    ADHERENT ||--o{ SANCTION : "subit"
-    ADHERENT ||--o{ NOTIFICATION : "recoit"
-    PRET ||--o{ NOTIFICATION : "declenche"
-    NOTICE ||--o{ SUGGESTION_ACQUISITION : "suggere"
-```
+![MCD Merise de la bibliothèque UCT](MCD_UCT_Merise.svg)
 
-**17 tables, trois familles :**
+[Image haute définition](MCD_UCT_Merise.png) · [Dossier de soutenance avec MCD et MLD](MCD_MLD_Soutenance_UCT_Complet.docx)
+
+Le **MCD** présente **14 entités et 19 associations**. Les identifiants propres à chaque entité sont soulignés. Les ovales indiquent les associations et chaque cardinalité se lit du côté de l’entité concernée. L’ordre de signature appartient à l’association **Signer**.
+
+Le **MLD** répartit les **16 tables** en trois familles. Les deux tables de liaison traduisent les associations Signer et Classer.
 
 | Famille | Tables | Rôle |
 | :--- | :--- | :--- |
 | **Référentiel documentaire** | `notice`, `auteur`, `notice_auteur`, `genre`, `notice_genre`, `exemplaire` | Ce que possède la bibliothèque |
 | **Usagers et circulation** | `utilisateur`, `adherent`, `pret`, `reservation`, `sanction`, `notification` | Ce qui se passe au quotidien |
-| **Pilotage et technique** | `parametre`, `journal_audit`, `stat_jour`, `jour_fermeture`, `suggestion_acquisition` | Ce qui fait fonctionner et décider |
+| **Pilotage et technique** | `parametre`, `journal_audit`, `jour_fermeture`, `suggestion_acquisition` | Ce qui fait fonctionner et décider |
 
 ### 12.2 Dictionnaire détaillé — les 8 tables essentielles
 
@@ -775,7 +758,7 @@ La position affichée (`F-RES-05`) est calculée par classement des réservation
 | `acteur_id` | `uuid` | clé étrangère | Qui |
 | `action` | `varchar(50)` | non nul | `CREATION_PRET`, `ARCHIVAGE_NOTICE`… |
 | `entite` | `varchar(50)` | non nul | Table concernée |
-| `entite_id` | `uuid` | non nul | Enregistrement concerné |
+| `entite_id` | `uuid` | nullable | Identifiant si disponible, sinon clé ou date dans les valeurs auditées |
 | `valeur_avant` | `jsonb` | nullable | État précédent |
 | `valeur_apres` | `jsonb` | nullable | Nouvel état |
 | `ip` | `inet` | nullable | Origine de la requête |
@@ -783,7 +766,7 @@ La position affichée (`F-RES-05`) est calculée par classement des réservation
 
 **Contrainte forte :** cette table n'accepte que des `INSERT`. Aucune route de l'API ne la modifie, aucune ne la supprime.
 
-### 12.3 Dictionnaire abrégé — les 9 tables secondaires
+### 12.3 Dictionnaire abrégé — les 8 tables secondaires
 
 | Table | Champs principaux | Rôle |
 | :--- | :--- | :--- |
@@ -791,10 +774,9 @@ La position affichée (`F-RES-05`) est calculée par classement des réservation
 | `notice_auteur` | `notice_id`, `auteur_id`, `ordre` | Association N-N, avec ordre de signature |
 | `genre` | `id`, `libelle`, `cree_le` | Liste commune des genres proposés dans les filtres |
 | `notice_genre` | `notice_id`, `genre_id` | Une ligne par genre choisi pour une notice |
-| `sanction` | `id`, `adherent_id`, `motif`, `type`, `date_debut`, `date_fin`, `levee_par` | Suspensions, calculées ou manuelles |
-| `notification` | `id`, `adherent_id`, `pret_id`, `canal`, `type`, `statut_envoi`, `date_envoi`, `contenu` | Trace d'envoi, anti-doublon (`RM-19`) |
-| `stat_jour` | `jour`, `nb_prets`, `nb_retours`, `nb_retards`, `nb_adherents_actifs` | Agrégats décisionnels |
-| `jour_fermeture` | `jour`, `libelle` | Calendrier d'ouverture (`RM-13`) |
+| `sanction` | `id`, `adherent_id`, `pret_id`, `motif`, `type`, `date_debut`, `date_fin`, `levee_par` | Suspensions, calculées ou manuelles |
+| `notification` | `id`, `adherent_id`, `empreinte`, `canal`, `type`, `statut_envoi`, `date_envoi`, `jour_envoi`, `contenu` | Destinataire unique. L’empreinte du prêt distingue les rappels du même jour (`RM-19`). |
+| `jour_fermeture` | `jour`, `libelle`, `modifie_par` | Dernier administrateur ayant validé la date, obligatoire (`RM-13`, `F-ADM-07`) |
 | `suggestion_acquisition` | `id`, `notice_id`, `motif`, `nb_reservations`, `statut` | File d'achat (`F-INN-03`) |
 
 ### 12.4 Les relations et leurs cardinalités
@@ -807,11 +789,14 @@ La position affichée (`F-RES-05`) est calculée par classement des réservation
 | `exemplaire` — `pret` | 1 → 0..N *historique* | **Au plus 1 prêt actif à la fois** |
 | `adherent` — `reservation` | 1 → 0..N | Max 3 simultanées (`RM-10`) |
 | `notice` — `reservation` | 1 → 0..N | Ordre FIFO par `date_demande`, puis `id` |
-| `adherent` — `sanction` | 1 → 0..N | Une seule sanction active à la fois |
-| `utilisateur` — `adherent` | 1 → 0..1 | Le personnel n'est pas nécessairement adhérent |
-| `pret` — `notification` | 1 → 0..N | Alerte J-3, J-1, relances |
+| `adherent` — `sanction` | 1 → 0..N | Une sanction par prêt pour le motif de retard |
+| `utilisateur` — `adherent` | 0..1 ↔ 0..1 | Le personnel n'est pas nécessairement adhérent |
+| `adherent` — `notification` | 1 → 0..N | Le seul lien de la notification est son destinataire |
+| `utilisateur` — `jour_fermeture` | 1 → 0..N | Une date est validée par un administrateur actif et son changement est audité |
+| `exemplaire` — `reservation` | 0..1 → 0..N | Une demande peut attendre sans copie. Une copie peut être attribuée plusieurs fois dans son historique. |
+| `pret` — `sanction` | 0..1 → 0..N | Le prêt est obligatoire pour un retard et doit appartenir à l’adhérent sanctionné. |
 
-### 12.5 Les huit contraintes à porter en base
+### 12.5 Les contraintes à porter en base
 
 Ces règles doivent être garanties par la base de données, pas seulement par le code : un script maladroit ou une requête manuelle ne doit pas pouvoir casser le système.
 
@@ -823,6 +808,11 @@ Ces règles doivent être garanties par la base de données, pas seulement par l
 6. **Aucune suppression** d'une notice référencée par un prêt ou une réservation.
 7. **Suppression logique uniquement** : jamais de `DELETE` sur les entités historiques.
 8. **Une seule réservation active** par couple (`notice_id`, `adherent_id`).
+
+9. **Attribution cohérente**. La copie appartient à la notice réservée. Aucune copie ni date limite en attente. Une seule réservation prête par copie, sans prêt ouvert. Seul le bénéficiaire peut retirer la copie attribuée dans le délai.
+10. **Sanction cohérente**. Le prêt éventuel et la sanction portent sur le même adhérent.
+11. **Notifications**. L’unicité de l’empreinte, du type et du jour de mise en file protège les alertes et relances par prêt.
+12. **Calendrier**. Toute modification exige un administrateur actif identifié par le serveur et fait l’objet d’une trace.
 
 Les trois premières sont les plus difficiles à rattraper plus tard : les oublier oblige à nettoyer des données incohérentes à la main.
 
@@ -881,7 +871,7 @@ flowchart LR
     A["Frontend React + Vite<br/>Chart.js · PWA"] -->|HTTPS JSON| B["API REST Node.js<br/>Express + Zod"]
     B -->|SQL| C[("PostgreSQL 16<br/>+ vues materialisees")]
     D["Worker planifie<br/>node-cron"] --> C
-    D --> E["Alertes · agrégats"]
+    D --> E["Alertes · expirations"]
 ```
 
 Cohérent avec l'énoncé initial (PostgreSQL, Node.js, React, Chart.js) : **aucune technologie supplémentaire n'est imposée**, ce qui limite le risque projet et la charge d'apprentissage.
@@ -1039,9 +1029,9 @@ route  →  controller  →   service   →  repository  →  PostgreSQL
 À faire **dans cet ordre**, sans exception : chaque étape sert de fondation à la suivante.
 
 1. **Valider ce document** avec l'encadrant, en particulier le §8 (règles de prêt) et le §12 (données).
-2. ✅ **MCD formel et MLD** — fait dans `MCD.md` (17 entités, cardinalités, passage au relationnel).
-3. ✅ **Script PostgreSQL** — fait dans `database/schema.sql` : tables, types, clés étrangères, contraintes du §12.5, index du §12.6, 25 triggers, 8 vues, 19 paramètres.
-4. **Construire le jeu de démonstration** : ~500 notices, ~200 adhérents, 2 ans d'historique de prêts. Sans lui, les statistiques resteront vides en soutenance.
+2. ✅ **MCD formel et MLD** — fait dans `MCD.md` (14 entités, 19 associations, 16 tables).
+3. ✅ **Script PostgreSQL** — fait dans `database/schema.sql` : tables, types, clés étrangères, contraintes du §12.5, index du §12.6, déclencheurs, vues et paramètres.
+4. **Construire le jeu de démonstration** : `500 notices, `200 adhérents, 2 ans d'historique de prêts. Sans lui, les statistiques resteront vides en soutenance.
 5. **Créer `.github/copilot-instructions.md`** (§20.1) avant de générer le moindre fichier de code.
 
 > **Pourquoi cet ordre :** retoucher le modèle de données après le début du développement est la première cause de retard sur ce type de projet. Le MCD coûte deux jours à ce stade, et deux semaines plus tard.
@@ -1079,7 +1069,7 @@ route  →  controller  →   service   →  repository  →  PostgreSQL
 | Modèle de données retravaillé trop tard | Moyenne | **Élevé** | Valider le MCD (§12) avant S3, avec l'encadrant |
 | Périmètre qui gonfle (les 12 innovations) | **Élevée** | Élevé | MoSCoW appliqué : la v1 se limite au MUST |
 | Données de démonstration pauvres → KPI vides en soutenance | Moyenne | Moyen | Jeu de seed de 500 notices et 2 ans d'historique |
-| Statistiques lentes | Moyenne | Moyen | Agrégats et vues matérialisées dès S7, pas après |
+| Statistiques lentes | Moyenne | Moyen | Indexer les dates et mesurer les requêtes sur les périodes usuelles |
 | Un membre bloqué sur une technologie | Moyenne | Moyen | Binômes par module, revue croisée hebdomadaire |
 | Secrets poussés sur GitHub | Faible | **Élevé** | `.gitignore` dès S1, `.env.example`, scan en CI |
 | Dépendance à l'IA sans esprit critique | Moyenne | Moyen | Chaque code généré est relu et couvert par un test |
@@ -1175,7 +1165,7 @@ Le modèle de données de référence reste le §12 ; les règles restent les `R
 | Relations et validations côté serveur | `dawoodmuzammil/library_management_system` | `models/Book.js`, `models/Loan.js`, `models/User.js` |
 | Graphiques et KPI du §13 | `reactchartjs/react-chartjs-2` | `src/typedCharts.ts` |
 | Interface et tableaux de bord | `shadcn-ui/ui` | `table`, `badge`, `alert-dialog`, `sheet`, `form`, `sonner` |
-| Jobs quotidiens du §11.4 | `node-cron/node-cron` | `src/node-cron.ts` |
+| Jobs quotidiens du §11.5 | `node-cron/node-cron` | `src/node-cron.ts` |
 
 **Trois pièges à ne pas recopier** depuis ces dépôts, parce qu'ils contredisent nos décisions structurantes :
 
@@ -1218,5 +1208,5 @@ La valeur de ce projet ne réside pas dans le CRUD. Elle réside dans trois poin
 2. Les **règles métier paramétrables**, qui rendent le logiciel adaptable sans intervention technique.
 3. Le **module décisionnel alimenté par un historique fiable**, qui transforme l'activité quotidienne en décisions documentaires.
 
-Prochaine étape : **le MCD formel et le script de création de la base**, à partir du dictionnaire de données du §12.
+La prochaine étape consiste à intégrer les fonctions PostgreSQL aux services de l’API et à vérifier les permissions côté serveur.
 

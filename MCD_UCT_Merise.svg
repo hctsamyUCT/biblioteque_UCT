@@ -1,0 +1,273 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3650" height="1930" viewBox="0 0 3650 1930" font-family="Arial, sans-serif" fill="#162f3d"><title>Bibliothèque UCT • Modèle conceptuel des données</title><rect width="100%" height="100%" fill="#f8faf9"/>
+<polyline points="60,1855 213,1855" stroke="#126862" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="60" y="82" text-anchor="start" font-size="58" font-weight="700" fill="#162f3d" >Bibliothèque UCT</text>
+<text x="620" y="82" text-anchor="start" font-size="51" font-weight="400" fill="#162f3d" >Modèle conceptuel des données</text>
+<text x="3590" y="76" text-anchor="end" font-size="28" font-weight="700" fill="#126862" >MERISE     /     14 ENTITÉS     •     19 ASSOCIATIONS</text>
+<polyline points="60,127 3590,127" stroke="#bdcecc" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<g><rect x="60" y="253" width="320" height="185" rx="7" fill="#fff9d9" stroke="#79662c" stroke-width="2.5"/><path d="M61.5 313v-54q0-5 5-5h307q5 0 5 5v54Z" fill="#f9d775"/>
+<polyline points="60,313 380,313" stroke="#90762f" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="220" y="293" text-anchor="middle" font-size="26" font-weight="700" fill="#162f3d" >AUTEUR</text>
+<text x="83" y="349" text-anchor="start" font-size="26" font-weight="700" fill="#162f3d" >N° auteur</text>
+<polyline points="83,354 198,354" stroke="#162f3d" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="83" y="384" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Nom</text>
+<text x="83" y="419" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Prénom</text>
+</g>
+<g><rect x="60" y="692" width="320" height="150" rx="7" fill="#fff9d9" stroke="#79662c" stroke-width="2.5"/><path d="M61.5 752v-54q0-5 5-5h307q5 0 5 5v54Z" fill="#f9d775"/>
+<polyline points="60,752 380,752" stroke="#90762f" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="220" y="732" text-anchor="middle" font-size="26" font-weight="700" fill="#162f3d" >GENRE</text>
+<text x="83" y="788" text-anchor="start" font-size="26" font-weight="700" fill="#162f3d" >N° genre</text>
+<polyline points="83,793 192,793" stroke="#162f3d" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="83" y="823" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Libellé</text>
+</g>
+<g><rect x="698" y="324" width="344" height="465" rx="7" fill="#fff9d9" stroke="#79662c" stroke-width="2.5"/><path d="M699.5 384v-54q0-5 5-5h331q5 0 5 5v54Z" fill="#f9d775"/>
+<polyline points="698,384 1042,384" stroke="#90762f" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="870" y="364" text-anchor="middle" font-size="26" font-weight="700" fill="#162f3d" >NOTICE</text>
+<text x="721" y="420" text-anchor="start" font-size="26" font-weight="700" fill="#162f3d" >N° notice</text>
+<polyline points="721,425 835,425" stroke="#162f3d" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="721" y="455" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >ISBN</text>
+<text x="721" y="490" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Titre</text>
+<text x="721" y="525" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Sous-titre</text>
+<text x="721" y="560" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Éditeur</text>
+<text x="721" y="595" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Année</text>
+<text x="721" y="630" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Langue</text>
+<text x="721" y="665" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Résumé</text>
+<text x="721" y="700" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Cote</text>
+<text x="721" y="735" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Couverture</text>
+<text x="721" y="770" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Statut</text>
+</g>
+<g><rect x="1358" y="200" width="344" height="290" rx="7" fill="#fff9d9" stroke="#79662c" stroke-width="2.5"/><path d="M1359.5 260v-54q0-5 5-5h331q5 0 5 5v54Z" fill="#f9d775"/>
+<polyline points="1358,260 1702,260" stroke="#90762f" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="1530" y="240" text-anchor="middle" font-size="26" font-weight="700" fill="#162f3d" >EXEMPLAIRE</text>
+<text x="1381" y="296" text-anchor="start" font-size="26" font-weight="700" fill="#162f3d" >Code exemplaire</text>
+<polyline points="1381,301 1589,301" stroke="#162f3d" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="1381" y="331" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >État physique</text>
+<text x="1381" y="366" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Statut</text>
+<text x="1381" y="401" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Localisation</text>
+<text x="1381" y="436" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Date d’acquisition</text>
+<text x="1381" y="471" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Prix</text>
+</g>
+<g><rect x="1358" y="780" width="344" height="220" rx="7" fill="#fff9d9" stroke="#79662c" stroke-width="2.5"/><path d="M1359.5 840v-54q0-5 5-5h331q5 0 5 5v54Z" fill="#f9d775"/>
+<polyline points="1358,840 1702,840" stroke="#90762f" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="1530" y="820" text-anchor="middle" font-size="26" font-weight="700" fill="#162f3d" >RÉSERVATION</text>
+<text x="1381" y="876" text-anchor="start" font-size="26" font-weight="700" fill="#162f3d" >N° réservation</text>
+<polyline points="1381,881 1557,881" stroke="#162f3d" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="1381" y="911" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Date de demande</text>
+<text x="1381" y="946" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Statut</text>
+<text x="1381" y="981" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Limite de retrait</text>
+</g>
+<g><rect x="2018" y="183" width="344" height="325" rx="7" fill="#fff9d9" stroke="#79662c" stroke-width="2.5"/><path d="M2019.5 243v-54q0-5 5-5h331q5 0 5 5v54Z" fill="#f9d775"/>
+<polyline points="2018,243 2362,243" stroke="#90762f" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="2190" y="223" text-anchor="middle" font-size="26" font-weight="700" fill="#162f3d" >PRÊT</text>
+<text x="2041" y="279" text-anchor="start" font-size="26" font-weight="700" fill="#162f3d" >N° prêt</text>
+<polyline points="2041,284 2128,284" stroke="#162f3d" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="2041" y="314" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Date de prêt</text>
+<text x="2041" y="349" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Échéance</text>
+<text x="2041" y="384" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Date de retour</text>
+<text x="2041" y="419" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Prolongations</text>
+<text x="2041" y="454" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Statut</text>
+<text x="2041" y="489" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Notes</text>
+</g>
+<g><rect x="2018" y="702" width="344" height="430" rx="7" fill="#fff9d9" stroke="#79662c" stroke-width="2.5"/><path d="M2019.5 762v-54q0-5 5-5h331q5 0 5 5v54Z" fill="#f9d775"/>
+<polyline points="2018,762 2362,762" stroke="#90762f" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="2190" y="742" text-anchor="middle" font-size="26" font-weight="700" fill="#162f3d" >ADHÉRENT</text>
+<text x="2041" y="798" text-anchor="start" font-size="26" font-weight="700" fill="#162f3d" >Numéro de carte</text>
+<polyline points="2041,803 2250,803" stroke="#162f3d" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="2041" y="833" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Nom</text>
+<text x="2041" y="868" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Prénom</text>
+<text x="2041" y="903" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Type de lecteur</text>
+<text x="2041" y="938" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Courriel</text>
+<text x="2041" y="973" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Téléphone</text>
+<text x="2041" y="1008" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Filière</text>
+<text x="2041" y="1043" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Date d’inscription</text>
+<text x="2041" y="1078" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Fin de validité</text>
+<text x="2041" y="1113" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Statut</text>
+</g>
+<g><rect x="2638" y="463" width="344" height="255" rx="7" fill="#fff9d9" stroke="#79662c" stroke-width="2.5"/><path d="M2639.5 523v-54q0-5 5-5h331q5 0 5 5v54Z" fill="#f9d775"/>
+<polyline points="2638,523 2982,523" stroke="#90762f" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="2810" y="503" text-anchor="middle" font-size="26" font-weight="700" fill="#162f3d" >SANCTION</text>
+<text x="2661" y="559" text-anchor="start" font-size="26" font-weight="700" fill="#162f3d" >N° sanction</text>
+<polyline points="2661,564 2805,564" stroke="#162f3d" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="2661" y="594" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Type</text>
+<text x="2661" y="629" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Motif</text>
+<text x="2661" y="664" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Début</text>
+<text x="2661" y="699" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Fin</text>
+</g>
+<g><rect x="3230" y="748" width="360" height="255" rx="7" fill="#fff9d9" stroke="#79662c" stroke-width="2.5"/><path d="M3231.5 808v-54q0-5 5-5h347q5 0 5 5v54Z" fill="#f9d775"/>
+<polyline points="3230,808 3590,808" stroke="#90762f" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="3410" y="788" text-anchor="middle" font-size="26" font-weight="700" fill="#162f3d" >UTILISATEUR</text>
+<text x="3253" y="844" text-anchor="start" font-size="26" font-weight="700" fill="#162f3d" >N° utilisateur</text>
+<polyline points="3253,849 3412,849" stroke="#162f3d" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="3253" y="879" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Courriel</text>
+<text x="3253" y="914" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Rôle</text>
+<text x="3253" y="949" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Statut</text>
+<text x="3253" y="984" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Dernière connexion</text>
+</g>
+<g><rect x="3230" y="192" width="360" height="290" rx="7" fill="#fff9d9" stroke="#79662c" stroke-width="2.5"/><path d="M3231.5 252v-54q0-5 5-5h347q5 0 5 5v54Z" fill="#f9d775"/>
+<polyline points="3230,252 3590,252" stroke="#90762f" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="3410" y="232" text-anchor="middle" font-size="26" font-weight="700" fill="#162f3d" >JOURNAL D’AUDIT</text>
+<text x="3253" y="288" text-anchor="start" font-size="26" font-weight="700" fill="#162f3d" >N° événement</text>
+<polyline points="3253,293 3429,293" stroke="#162f3d" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="3253" y="323" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Action</text>
+<text x="3253" y="358" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Objet concerné</text>
+<text x="3253" y="393" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Valeur avant</text>
+<text x="3253" y="428" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Valeur après</text>
+<text x="3253" y="463" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Horodatage</text>
+</g>
+<g><rect x="2633" y="1213" width="355" height="255" rx="7" fill="#fff9d9" stroke="#79662c" stroke-width="2.5"/><path d="M2634.5 1273v-54q0-5 5-5h342q5 0 5 5v54Z" fill="#f9d775"/>
+<polyline points="2633,1273 2988,1273" stroke="#90762f" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="2810" y="1253" text-anchor="middle" font-size="26" font-weight="700" fill="#162f3d" >PARAMÈTRE</text>
+<text x="2656" y="1309" text-anchor="start" font-size="26" font-weight="700" fill="#162f3d" >Clé</text>
+<polyline points="2656,1314 2697,1314" stroke="#162f3d" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="2656" y="1344" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Valeur</text>
+<text x="2656" y="1379" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Type</text>
+<text x="2656" y="1414" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Description</text>
+<text x="2656" y="1449" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Dernière modification</text>
+</g>
+<g><rect x="3215" y="1265" width="390" height="150" rx="7" fill="#fff9d9" stroke="#79662c" stroke-width="2.5"/><path d="M3216.5 1325v-54q0-5 5-5h377q5 0 5 5v54Z" fill="#f9d775"/>
+<polyline points="3215,1325 3605,1325" stroke="#90762f" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="3410" y="1305" text-anchor="middle" font-size="26" font-weight="700" fill="#162f3d" >JOUR DE FERMETURE</text>
+<text x="3238" y="1361" text-anchor="start" font-size="26" font-weight="700" fill="#162f3d" >Jour</text>
+<polyline points="3238,1366 3294,1366" stroke="#162f3d" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="3238" y="1396" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Libellé</text>
+</g>
+<g><rect x="2018" y="1335" width="344" height="290" rx="7" fill="#fff9d9" stroke="#79662c" stroke-width="2.5"/><path d="M2019.5 1395v-54q0-5 5-5h331q5 0 5 5v54Z" fill="#f9d775"/>
+<polyline points="2018,1395 2362,1395" stroke="#90762f" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="2190" y="1375" text-anchor="middle" font-size="26" font-weight="700" fill="#162f3d" >NOTIFICATION</text>
+<text x="2041" y="1431" text-anchor="start" font-size="26" font-weight="700" fill="#162f3d" >N° notification</text>
+<polyline points="2041,1436 2218,1436" stroke="#162f3d" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="2041" y="1466" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Type</text>
+<text x="2041" y="1501" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Canal</text>
+<text x="2041" y="1536" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >État de l’envoi</text>
+<text x="2041" y="1571" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Mise en file</text>
+<text x="2041" y="1606" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Contenu</text>
+</g>
+<g><rect x="648" y="1113" width="445" height="255" rx="7" fill="#fff9d9" stroke="#79662c" stroke-width="2.5"/><path d="M649.5 1173v-54q0-5 5-5h432q5 0 5 5v54Z" fill="#f9d775"/>
+<polyline points="648,1173 1093,1173" stroke="#90762f" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="870" y="1153" text-anchor="middle" font-size="23" font-weight="700" fill="#162f3d" >SUGGESTION D’ACQUISITION</text>
+<text x="671" y="1209" text-anchor="start" font-size="26" font-weight="700" fill="#162f3d" >N° suggestion</text>
+<polyline points="671,1214 850,1214" stroke="#162f3d" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="671" y="1244" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Motif</text>
+<text x="671" y="1279" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Demandes observées</text>
+<text x="671" y="1314" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Statut</text>
+<text x="671" y="1349" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Date de traitement</text>
+</g>
+<text x="417" y="331" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
+<text x="661" y="331" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
+<polyline points="380,345 698,345" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
+<ellipse cx="539" cy="345" rx="85" ry="54" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
+<text x="539" y="337" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Signer</text>
+<polyline points="464,348 614,348" stroke="#419a93" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="539" y="378" text-anchor="middle" font-size="23" font-weight="400" fill="#162f3d" >Ordre</text>
+<text x="417" y="753" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
+<text x="661" y="753" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
+<polyline points="380,767 698,767" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
+<ellipse cx="539" cy="767" rx="79" ry="35" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
+<text x="539" y="776" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Classer</text>
+<text x="1079" y="331" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
+<text x="1321" y="331" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >1,1</text>
+<polyline points="1042,345 1358,345" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
+<ellipse cx="1200" cy="345" rx="79" ry="35" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
+<text x="1200" y="354" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Décrire</text>
+<text x="1079" y="731" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
+<text x="1321" y="876" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >1,1</text>
+<polyline points="1042,745 1110,745 1110,890 1358,890" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
+<ellipse cx="1200" cy="890" rx="88.60000000000001" ry="35" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
+<text x="1200" y="899" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Concerner</text>
+<text x="909" y="824" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
+<text x="909" y="1095" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >1,1</text>
+<polyline points="870,789 870,1113" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
+<ellipse cx="870" cy="945" rx="81.2" ry="35" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
+<text x="870" y="954" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Proposer</text>
+<text x="1569" y="525" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
+<text x="1569" y="762" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,1</text>
+<polyline points="1530,490 1530,780" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
+<ellipse cx="1530" cy="636" rx="88.60000000000001" ry="35" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
+<text x="1530" y="645" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Attribuer</text>
+<text x="1739" y="331" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
+<text x="1981" y="331" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >1,1</text>
+<polyline points="1702,345 2018,345" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
+<ellipse cx="1860" cy="345" rx="79" ry="35" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
+<text x="1860" y="354" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Prêter</text>
+<text x="1981" y="876" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
+<text x="1739" y="876" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >1,1</text>
+<polyline points="2018,890 1702,890" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
+<ellipse cx="1860" cy="890" rx="81.2" ry="35" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
+<text x="1860" y="899" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Demander</text>
+<text x="2229" y="684" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
+<text x="2229" y="543" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >1,1</text>
+<polyline points="2190,702 2190,508" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
+<ellipse cx="2190" cy="600" rx="88.60000000000001" ry="35" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
+<text x="2190" y="609" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Emprunter</text>
+<text x="2399" y="431" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
+<text x="2601" y="541" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,1</text>
+<polyline points="2362,445 2420,445 2420,555 2638,555" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
+<ellipse cx="2500" cy="555" rx="72" ry="35" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
+<text x="2500" y="564" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Motiver</text>
+<text x="2399" y="779" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
+<text x="2849" y="753" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >1,1</text>
+<polyline points="2362,793 2810,793 2810,718" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
+<ellipse cx="2530" cy="793" rx="79" ry="35" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
+<text x="2530" y="802" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Subir</text>
+<text x="3193" y="791" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
+<text x="3019" y="621" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,1</text>
+<polyline points="3230,805 3140,805 3140,694 3100,694 3100,635 2982,635" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
+<ellipse cx="3100" cy="635" rx="68" ry="35" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
+<text x="3100" y="644" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Lever</text>
+<text x="3329" y="730" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
+<text x="2399" y="253" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,1</text>
+<polyline points="3290,748 3290,550 3010,550 3010,267 2362,267" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
+<ellipse cx="2700" cy="267" rx="103.4" ry="35" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
+<text x="2700" y="276" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Enregistrer</text>
+<text x="3193" y="907" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,1</text>
+<text x="2399" y="907" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,1</text>
+<polyline points="3230,921 2362,921" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
+<ellipse cx="2810" cy="921" rx="81.2" ry="35" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
+<text x="2810" y="930" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Associer</text>
+<text x="2229" y="1167" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
+<text x="2229" y="1317" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >1,1</text>
+<polyline points="2190,1132 2190,1335" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
+<ellipse cx="2190" cy="1230" rx="81.2" ry="35" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
+<text x="2190" y="1239" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Recevoir</text>
+<text x="3193" y="962" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
+<text x="2849" y="1195" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,1</text>
+<polyline points="3230,976 3110,976 3110,1010 2810,1010 2810,1213" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
+<ellipse cx="2810" cy="1095" rx="81.2" ry="35" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
+<text x="2810" y="1104" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Modifier</text>
+<text x="3449" y="1038" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
+<text x="3449" y="1247" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >1,1</text>
+<polyline points="3410,1003 3410,1265" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
+<ellipse cx="3410" cy="1135" rx="81.2" ry="35" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
+<text x="3410" y="1144" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Déclarer</text>
+<text x="3524" y="730" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
+<text x="3524" y="517" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,1</text>
+<polyline points="3485,748 3485,482" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
+<ellipse cx="3485" cy="604" rx="79" ry="35" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
+<text x="3485" y="613" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Agir</text>
+<text x="3299" y="1038" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
+<text x="909" y="1403" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,1</text>
+<polyline points="3260,1003 3260,1070 3085,1070 3085,1695 870,1695 870,1368" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
+<ellipse cx="1530" cy="1695" rx="79" ry="35" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
+<text x="1530" y="1704" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Traiter</text>
+<text x="64" y="1108" text-anchor="start" font-size="26" font-weight="700" fill="#126862" >RÉSERVATION ET RETRAIT</text>
+<text x="64" y="1168" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Une demande porte sur une notice.</text>
+<text x="64" y="1209" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >La première personne de la file reçoit</text>
+<text x="64" y="1250" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >une copie libre de cette notice.</text>
+<text x="64" y="1291" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Au retrait, le prêt enregistre la copie</text>
+<text x="64" y="1332" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >attribuée et son emprunteur.</text>
+<text x="1230" y="1160" text-anchor="start" font-size="26" font-weight="700" fill="#126862" >LECTURE DES LIENS</text>
+<text x="1230" y="1218" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Une copie peut être prêtée plusieurs fois</text>
+<text x="1230" y="1260" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >au fil du temps. À un instant donné, elle</text>
+<text x="1230" y="1302" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >ne peut être ni prêtée à deux lecteurs,</text>
+<text x="1230" y="1344" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >ni retenue pour deux réservations.</text>
+<polyline points="60,1772 3590,1772" stroke="#bdcecc" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="60" y="1849" text-anchor="start" font-size="30" font-weight="700" fill="#126862" >Identifiant</text>
+<text x="270" y="1849" text-anchor="start" font-size="28" font-weight="400" fill="#162f3d" >attribut souligné</text>
+<text x="715" y="1849" text-anchor="start" font-size="30" font-weight="700" fill="#126862" >Association</text>
+<text x="925" y="1849" text-anchor="start" font-size="28" font-weight="400" fill="#162f3d" >verbe dans un ovale</text>
+<text x="1450" y="1849" text-anchor="start" font-size="30" font-weight="700" fill="#126862" >0,1</text>
+<text x="1535" y="1849" text-anchor="start" font-size="28" font-weight="400" fill="#162f3d" >aucun ou un</text>
+<text x="2000" y="1849" text-anchor="start" font-size="30" font-weight="700" fill="#126862" >1,1</text>
+<text x="2085" y="1849" text-anchor="start" font-size="28" font-weight="400" fill="#162f3d" >exactement un</text>
+<text x="2650" y="1849" text-anchor="start" font-size="30" font-weight="700" fill="#126862" >0,N</text>
+<text x="2735" y="1849" text-anchor="start" font-size="28" font-weight="400" fill="#162f3d" >aucun, un ou plusieurs</text>
+</svg>

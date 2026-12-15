@@ -189,13 +189,12 @@ l'encodage du fichier et produire un rapport des lignes acceptées ou rejetées.
 
 ## Ce que la base de données apporte
 
-Le MCD décrit **17 tables**, réparties entre le catalogue, les usagers et la circulation, puis le
-pilotage. Les entités principales sont :
+Le [MCD Merise](MCD_UCT_Merise.svg) décrit **14 entités et 19 associations**. Les associations Signer et Classer deviennent des tables de liaison dans le MLD. Ses **16 tables** se répartissent en trois familles.
 
 - **Catalogue :** `notice`, `exemplaire`, `auteur`, `notice_auteur`, `genre`, `notice_genre`.
 - **Usagers et opérations :** `utilisateur`, `adherent`, `pret`, `reservation`, `sanction`,
   `notification`.
-- **Pilotage :** `parametre`, `journal_audit`, `stat_jour`, `jour_fermeture`,
+- **Pilotage :** `parametre`, `journal_audit`, `jour_fermeture`,
   `suggestion_acquisition`.
 
 Le modèle sépare une **notice** (l'œuvre recherchée) de chaque **exemplaire** physique (l'objet
@@ -214,7 +213,7 @@ Le schéma SQL présent dans le dépôt prévoit notamment :
   devenir incohérents ;
 - l’historique des opérations, l’archivage logique et la politique de conservation définie par l’établissement
   (`RM-17`, `F-ADM-04`) ;
-- des agrégats et vues destinés aux indicateurs et statistiques.
+- le calcul des séries et cumuls sur demande, par période et sans stockage quotidien.
 
 Le fichier `database/schema.sql` contient également des fonctions SQL pour certaines opérations,
 comme vérifier l'éligibilité, calculer une échéance, enregistrer un retour, prolonger un prêt,

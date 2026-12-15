@@ -1,6 +1,6 @@
 # Guide de la base de données · Bibliothèque UCT
 
-Ce guide sert à expliquer le projet à quelqu’un qui découvre les bases de données. Il montre **les 17 tables, cinq exemples de lignes par table, puis les parcours qui font circuler ces informations**. Les exemples sont fictifs et les tableaux montrent les colonnes utiles à la lecture. Les colonnes restantes sont expliquées sous chaque tableau.
+Ce guide sert à expliquer le projet à quelqu’un qui découvre les bases de données. Il montre **les 16 tables, cinq exemples de lignes par table, puis les parcours qui font circuler ces informations**. Les exemples sont fictifs et les tableaux montrent les colonnes utiles à la lecture. Les colonnes restantes sont expliquées sous chaque tableau.
 
 - [1. Lire une ligne et suivre ses liens](#1-lire-une-ligne-et-suivre-ses-liens)
 - [2. Comptes et dossiers d’adhésion](#2-comptes-et-dossiers-dadhésion)
@@ -186,7 +186,7 @@ Noé et Lina ont emprunté la même copie `E03` à des moments différents. La b
 | `R24` | `A20` · Samir | `N73` | 16 déc., 14 h | `EXPIREE` | `E10` | 20 déc., 10 h |
 | `R25` | `A20` · Samir | `N75` | 20 déc., 14 h | `ANNULEE` | — | — |
 
-**Quand la lire ou l’écrire ?** On la crée quand le lecteur réserve une édition indisponible. On la lit pour savoir qui est le premier et pour afficher la position. La date de demande classe la file, puis l’identifiant départage les demandes à la même heure. Le rang est calculé et n’est pas écrit dans la table. Le serveur complète la copie et la date limite quand la demande passe à `PRETE`. Une copie est alors mise de côté pour le lecteur désigné. Les valeurs d’une attribution passée peuvent rester visibles sur la ligne expirée ou retirée. `cree_le` et `modifie_le` datent les écritures.
+**Quand la lire ou l’écrire ?** On la crée quand le lecteur réserve une édition indisponible. On la lit pour savoir qui est le premier et pour afficher la position. La date de demande classe la file, puis l’identifiant départage les demandes à la même heure. Le rang est calculé et n’est pas écrit dans la table. La base vérifie que la copie appartient à la notice et qu’elle est libre. Elle complète la copie et la date limite quand la demande passe à `PRETE`. Une copie est alors mise de côté pour le lecteur désigné. Les valeurs d’une attribution passée peuvent rester visibles sur la ligne expirée ou retirée. `cree_le` et `modifie_le` datent les écritures.
 
 Pour Lina, la demande du 14 décembre n’a pas choisi la copie. Le 22 à 10 h, Noé rend `E03`. Lina est la première, donc le délai de 48 heures commence le 22 à 10 h. Elle vient le 23. Le nouveau prêt `P83` commence et la réservation passe à `RETIREE`. [F-RES-01 à F-RES-05, RM-10 et RM-11](CAHIER_DES_CHARGES.md#L349)
 
@@ -202,7 +202,7 @@ Pour Lina, la demande du 14 décembre n’a pas choisi la copie. Le 22 à 10 h, 
 | `S04` | `A17` · Lina | — | `AUTRE` | décision manuelle de démonstration | 2 oct. | 3 oct. | — |
 | `S05` | `A23` · M. Diallo | — | `ABUS` | dossier examiné puis levée enregistrée | 12 oct. | 13 oct. | `U01` |
 
-**Quand la lire ou l’écrire ?** Quand Noé rend le livre en retard, la base connaît la durée totale du retard, lit le barème dans `parametre` et crée `S01`. Une sanction manuelle peut exister sans prêt associé. `cree_le` date l’enregistrement. `levee_par` indique qui a levé la sanction, mais le parcours doit aussi faire cesser le blocage en cohérence avec la période. Le script contrôle une fenêtre avec les bornes incluses. La date du jour décide si une sanction s’applique encore. Le statut `SUSPENDU` du dossier sert aussi à l’affichage. Le retard d’un prêt encore dehors peut déjà bloquer selon `RM-08`, avant la création d’une sanction au retour. [RM-09 et F-ADH-07](CAHIER_DES_CHARGES.md#L474) · [Calcul de la sanction](database/schema.sql#L1126)
+**Quand la lire ou l’écrire ?** Quand Noé rend le livre en retard, la base connaît la durée totale du retard, lit le barème dans `parametre` et crée `S01`. Une sanction manuelle peut exister sans prêt associé. `cree_le` date l’enregistrement. `levee_par` indique qui a levé la sanction, mais le parcours doit aussi faire cesser le blocage en cohérence avec la période. Le script contrôle une fenêtre avec les bornes incluses. La date du jour décide si une sanction s’applique encore. Le statut `SUSPENDU` du dossier sert aussi à l’affichage. Le retard d’un prêt encore dehors peut déjà bloquer selon `RM-08`, avant la création d’une sanction au retour. [RM-09 et F-ADH-07](CAHIER_DES_CHARGES.md#L474) · [Calcul de la sanction](database/schema.sql#L1187)
 
 ## 5. Notifications, réglages, suivi et achats
 
@@ -210,13 +210,15 @@ Pour Lina, la demande du 14 décembre n’a pas choisi la copie. Le 22 à 10 h, 
 
 **À quoi sert la table ?** À se souvenir de **qui prévenir, à quel sujet et où en est l’envoi**. Une réservation peut être prête alors que son e-mail attend encore.
 
-| `id` | `adherent_id` | `pret_id` | `reservation_id` | `type` | `canal` | `statut_envoi` | Mise en file |
-|---|---|---|---|---|---|---|---|
-| `M01` | `A17` | — | `R21` | `RESERVATION_DISPONIBLE` | `EMAIL` | `ENVOYE` | 22 déc., 10 h |
-| `M02` | `A18` | `P82` | — | `ALERTE_J1` | `EMAIL` | `ENVOYE` | 20 déc., 8 h |
-| `M03` | `A18` | `P82` | — | `SANCTION_RETARD` | `EMAIL` | `ECHEC` | 22 déc., 10 h |
-| `M04` | `A19` | — | `R23` | `RESERVATION_DISPONIBLE` | `EMAIL` | `EN_ATTENTE` | 22 déc., 11 h |
-| `M05` | `A20` | — | `R24` | `RESERVATION_RAPPEL` | `EMAIL` | `ANNULE` | 19 déc., 22 h |
+| `id` | `adherent_id` | `type` | `canal` | `statut_envoi` | Mise en file |
+|---|---|---|---|---|---|
+| `M01` | `A17` | `RESERVATION_DISPONIBLE` | `EMAIL` | `ENVOYE` | 22 déc., 10 h |
+| `M02` | `A18` | `ALERTE_J1` | `EMAIL` | `ENVOYE` | 20 déc., 8 h |
+| `M03` | `A18` | `SANCTION_RETARD` | `EMAIL` | `ECHEC` | 22 déc., 10 h |
+| `M04` | `A19` | `RESERVATION_DISPONIBLE` | `EMAIL` | `EN_ATTENTE` | 22 déc., 11 h |
+| `M05` | `A20` | `RESERVATION_RAPPEL` | `EMAIL` | `ANNULE` | 19 déc., 22 h |
+
+`adherent_id` suffit à retrouver le destinataire. Le système prépare le texte dès qu’il connaît l’opération. Pour les alertes et relances de prêt, `empreinte` distingue deux emprunts du même lecteur le même jour. Elle sert au contrôle des doublons et ne permet pas de naviguer vers un prêt ou une réservation.
 
 **Quand la lire ou l’écrire ?** Le script prépare déjà certains rappels et messages de disponibilité, de sanction ou de perte. Le rappel `M05` illustre un parcours prévu à intégrer. Un programme Node.js doit lire les messages à envoyer, trouver l’adresse via `adherent_id` et les remettre à la messagerie. Un message `IN_APP` est destiné au portail. `contenu` garde le texte si besoin et `cree_le` date la création. `date_envoi` porte actuellement la date de mise en file. `jour_envoi` en déduit la date en heure de Paris pour empêcher le même type d’alerte sur le même prêt le même jour. `ENVOYE` signifie que le service de messagerie a accepté le message, pas que le lecteur l’a ouvert. [F-NOT-01 à F-NOT-07, RM-19](CAHIER_DES_CHARGES.md#L378) · [Détail des douze types et de l’envoi SMTP](NOTIFICATIONS_ET_GRAPHIQUES.md#3-toutes-les-valeurs-possibles-de-la-colonne-type)
 
@@ -232,7 +234,7 @@ Pour Lina, la demande du 14 décembre n’a pas choisi la copie. Le 22 à 10 h, 
 | `reservation_delai_retrait_heures` | `48` | `ENTIER` | Nombre d’heures pour retirer une réservation prête |
 | `jours_fermeture_hebdomadaire` | `6,7` | `TEXTE` | Samedi et dimanche fermés |
 
-**Quand la lire ou l’écrire ?** La base lit la clé dont elle a besoin. Par exemple, pour Lina, elle choisit le quota étudiant, convertit le texte `3` en nombre et compare ce nombre à ses prêts ouverts. `modifie_par` et `modifie_le` indiquent qui a modifié la règle et quand, si le compte a été renseigné. On lit aussi des réglages pour le barème des sanctions et la durée de prolongation. Quand l’administrateur passe le quota de 3 à 4, une seule valeur change. Le prochain prêt utilise le nouveau plafond. Les échéances déjà données restent enregistrées. [F-ADM-03](CAHIER_DES_CHARGES.md#L436) · [Accès aux paramètres](database/schema.sql#L515)
+**Quand la lire ou l’écrire ?** La base lit la clé dont elle a besoin. Par exemple, pour Lina, elle choisit le quota étudiant, convertit le texte `3` en nombre et compare ce nombre à ses prêts ouverts. `modifie_par` et `modifie_le` indiquent qui a modifié la règle et quand, si le compte a été renseigné. On lit aussi des réglages pour le barème des sanctions et la durée de prolongation. Quand l’administrateur passe le quota de 3 à 4, une seule valeur change. Le prochain prêt utilise le nouveau plafond. Les échéances déjà données restent enregistrées. [F-ADM-03](CAHIER_DES_CHARGES.md#L436) · [Accès aux paramètres](database/schema.sql#L516)
 
 ### `journal_audit` — une ligne pour chaque changement suivi
 
@@ -246,35 +248,23 @@ Pour Lina, la demande du 14 décembre n’a pas choisi la copie. Le 22 à 10 h, 
 | `1046` | `U02` | `CREATION` | `sanction` / `S01` | — | Sanction de retard pour Noé | 22 déc., 10 h |
 | `1049` | `U01` | `MODIFICATION` | `parametre` / — | Quota enseignant : 5 | Quota enseignant : 6 | 22 déc., 11 h |
 
-**Quand la lire ou l’écrire ?** Après une modification sur l’une des tables suivies, PostgreSQL ajoute automatiquement une trace dans la même opération. Les tables suivies sont `adherent`, `notice`, `exemplaire`, `pret`, `sanction` et `parametre`. Le serveur doit transmettre l’identité du compte à la base pour remplir `acteur_id`. La fonction actuelle ne renseigne pas `ip`. `valeur_avant` et `valeur_apres` peuvent contenir des lignes complètes ; le filtrage des données sensibles reste à faire. Pour un réglage, `entite_id` est vide et la clé lisible est dans les valeurs auditées. Une trace existante ne se corrige pas directement : un nouveau changement métier crée une nouvelle trace. [F-ADM-04](CAHIER_DES_CHARGES.md#L437) · [Écritures suivies et exemples détaillés](GUIDE_REVISION_UCT.md#journal_audit--qui-a-fait-quoi-)
-
-### `stat_jour` — une ligne de totaux par date
-
-**À quoi sert la table ?** À fournir les points du graphique sans recompter tout l’historique à chaque consultation.
-
-| `jour` | `nb_prets` | `nb_retours` | `nb_retards` | `nb_adherents_actifs` | `nb_reservations` |
-|---|---:|---:|---:|---:|---:|
-| 10 déc. | 12 | 9 | 2 | 16 | 3 |
-| 11 déc. | 18 | 11 | 3 | 22 | 4 |
-| 12 déc. | 0 | 0 | 3 | 21 | 2 |
-| 14 déc. | 9 | 6 | 3 | 19 | 5 |
-| 22 déc. | 11 | 8 | 2 | 24 | 4 |
-
-**Quand la lire ou l’écrire ?** Une tâche calcule les totaux d’une date à partir de `pret` et `reservation`. `maj_le` indique quand elle a recalculé la ligne. Le tableau de bord lit ensuite cette série. Ces chiffres sont des totaux fictifs du fonds complet, pas seulement des cinq prêts du guide. Le script compte les adhérents dont un prêt couvre ce jour. Ce chiffre est différent du KPI « a emprunté au moins une fois en douze mois ». Le recalcul d’anciens retards a aussi une limite, car le script filtre les prêts encore ouverts à l’instant du traitement. [Calcul journalier](database/schema.sql#L1245) · [Indicateurs du cahier](CAHIER_DES_CHARGES.md#L856)
+**Quand la lire ou l’écrire ?** Après une modification sur l’une des tables suivies, PostgreSQL ajoute automatiquement une trace dans la même opération. Les tables suivies sont `adherent`, `notice`, `exemplaire`, `pret`, `sanction`, `parametre` et `jour_fermeture`. Le serveur doit transmettre l’identité du compte à la base pour remplir `acteur_id`. La fonction actuelle ne renseigne pas `ip`. `valeur_avant` et `valeur_apres` peuvent contenir des lignes complètes ; le filtrage des données sensibles reste à faire. Pour un réglage ou une fermeture, `entite_id` est vide. La clé ou la date figure dans les valeurs auditées. Une trace existante ne se corrige pas directement : un nouveau changement métier crée une nouvelle trace. [F-ADM-04](CAHIER_DES_CHARGES.md#L437) · [Écritures suivies et exemples détaillés](GUIDE_REVISION_UCT.md#journal_audit--qui-a-fait-quoi-)
 
 ### `jour_fermeture` — une ligne pour chaque date fermée par exception
 
 **À quoi sert la table ?** À signaler une date précise où la bibliothèque est fermée. Les fermetures habituelles de la semaine se trouvent dans `parametre`.
 
-| `jour` | `libelle` |
-|---|---|
-| 25 déc. 2026 | Noël |
-| 1ᵉʳ janv. 2027 | Jour de l’An |
-| 15 janv. 2027 | Inventaire |
-| 29 mars 2027 | Fermeture de printemps |
-| 14 juil. 2027 | Fermeture de juillet |
+| `jour` | `libelle` | `modifie_par` |
+|---|---|---|
+| 25 déc. 2026 | Noël | `U01` |
+| 1ᵉʳ janv. 2027 | Jour de l’An | `U01` |
+| 15 janv. 2027 | Inventaire | `U01` |
+| 29 mars 2027 | Fermeture de printemps | `U01` |
+| 14 juil. 2027 | Fermeture de juillet | `U01` |
 
-**Quand la lire ou l’écrire ?** Le personnel renseigne le calendrier dans le parcours d’administration prévu. Le calcul du prêt ou de la prolongation teste la date et les fermetures hebdomadaires. Exemple avec un prêt d’essai de trois jours ouverts le 31 décembre : le système saute le vendredi 1ᵉʳ janvier et le week-end, puis compte lundi 4, mardi 5 et mercredi 6. La date enregistrée est le 6 janvier. Ajouter une fermeture ne recalcule pas les échéances déjà données. Les 48 heures de retrait d’une réservation suivent leur propre calcul. [RM-13 et F-ADM-07](CAHIER_DES_CHARGES.md#L440) · [Calendrier SQL](database/schema.sql#L554)
+Le compte `U01` est celui de Nadia, administratrice. La base vérifie le rôle et l’état du compte transmis par le serveur. Elle conserve le dernier responsable dans `modifie_par` et l’historique des changements dans `journal_audit`.
+
+**Quand la lire ou l’écrire ?** Un administrateur renseigne le calendrier dans le parcours d’administration prévu. Le calcul du prêt ou de la prolongation teste la date et les fermetures hebdomadaires. Exemple avec un prêt d’essai de trois jours ouverts le 31 décembre : le système saute le vendredi 1ᵉʳ janvier et le week-end, puis compte lundi 4, mardi 5 et mercredi 6. La date enregistrée est le 6 janvier. Ajouter une fermeture ne recalcule pas les échéances déjà données. Les 48 heures de retrait d’une réservation suivent leur propre calcul. [RM-13 et F-ADM-07](CAHIER_DES_CHARGES.md#L440) · [Calendrier SQL](database/schema.sql#L555)
 
 ### `suggestion_acquisition` — une ligne pour chaque proposition d’achat
 
@@ -288,7 +278,7 @@ Pour Lina, la demande du 14 décembre n’a pas choisi la copie. Le 22 à 10 h, 
 | `ACH04` | `N76` | Plusieurs demandes | 4 | `REJETEE` | `U01` | 16 déc. |
 | `ACH05` | `N73` | Nombre de demandes élevé au repérage | 3 | `REJETEE` | `U01` | 12 déc. |
 
-**Quand la lire ou l’écrire ?** Le système crée une ligne en repérant le manque. Le personnel la consulte et enregistre la décision dans le parcours prévu. `cree_le` date la proposition. `nb_reservations` garde le chiffre observé au moment du signalement. Il ne dit pas combien de livres acheter. `traite_par` et `traite_le` peuvent dater le traitement. Aucun état « reçu » ni lien vers un exemplaire acheté n’est prévu dans la table actuelle. La copie physique est enregistrée séparément quand elle arrive. [F-INN-03](CAHIER_DES_CHARGES.md#L550) · [Règle de détection](database/schema.sql#L1302)
+**Quand la lire ou l’écrire ?** Le système crée une ligne en repérant le manque. Le personnel la consulte et enregistre la décision dans le parcours prévu. `cree_le` date la proposition. `nb_reservations` garde le chiffre observé au moment du signalement. Il ne dit pas combien de livres acheter. `traite_par` et `traite_le` peuvent dater le traitement. Aucun état « reçu » ni lien vers un exemplaire acheté n’est prévu dans la table actuelle. La copie physique est enregistrée séparément quand elle arrive. [F-INN-03](CAHIER_DES_CHARGES.md#L550) · [Règle de détection](database/schema.sql#L1346)
 
 ## 6. Suivre tous les parcours
 
@@ -403,7 +393,7 @@ flowchart TD
     I --> J
 ```
 
-Au départ, le système ne sait pas si `EX-0001`, `EX-0002` ou `EX-0003` se libérera en premier. La ligne `R21` n’indique donc aucune copie. Quand `EX-0003` revient réellement et que Lina est première, la ligne reçoit `E03` et une date limite de retrait. Le retrait déclenche un **nouveau prêt** et clôture la réservation. L’annulation et l’expiration libèrent une copie mise de côté pour la rendre à la file. Le script sait traiter l’expiration et réexaminer la file ; l’API doit prévoir aussi le réexamen après une annulation ou l’arrivée d’une copie. Le passage horaire d’expiration est prévu au cahier. [F-RES-01 à F-RES-05](CAHIER_DES_CHARGES.md#L349) · [Attribution et expiration](database/schema.sql#L1079)
+Au départ, le système ne sait pas si `EX-0001`, `EX-0002` ou `EX-0003` se libérera en premier. La ligne `R21` n’indique donc aucune copie. Quand `EX-0003` revient réellement et que Lina est première, la ligne reçoit `E03` et une date limite de retrait. Le retrait déclenche un **nouveau prêt** et clôture la réservation. L’annulation et l’expiration libèrent une copie mise de côté pour la rendre à la file. Le script réexamine la file à l’expiration et à l’annulation. Le parcours de réception doit aussi le faire à l’arrivée d’une copie. Le passage horaire d’expiration est prévu au cahier. [F-RES-01 à F-RES-05](CAHIER_DES_CHARGES.md#L349) · [Attribution et expiration](database/schema.sql#L1113)
 
 ### F. Retourner un livre, traiter un retard ou déclarer une perte
 
@@ -419,7 +409,7 @@ flowchart TD
     R -->|Personne n’attend| L["La copie peut redevenir libre"]
 ```
 
-**Que devient le retard ?** Tant que le livre est dehors, le système compare l’échéance à la date du jour. Le réglage peut bloquer un autre prêt. Au retour, le système peut calculer le retard total. Noé devait rendre `E03` le 21 et le rend le 22. Le système lit le barème de suspension et crée `S01`. Si le personnel constate une perte, le parcours enregistre une clôture `PERDU` et la copie passe à `PERDU` ; elle ne revient pas en rayon. La procédure de sanction pour perte reste à intégrer côté métier. Le journal garde les écritures couvertes, par exemple la clôture du prêt et la création de la sanction. [F-CIR-04, F-CIR-06 et F-CIR-09](CAHIER_DES_CHARGES.md#L328) · [Effets d’une clôture](database/schema.sql#L915)
+**Que devient le retard ?** Tant que le livre est dehors, le système compare l’échéance à la date du jour. Le réglage peut bloquer un autre prêt. Au retour, le système peut calculer le retard total. Noé devait rendre `E03` le 21 et le rend le 22. Le système lit le barème de suspension et crée `S01`. Si le personnel constate une perte, le parcours enregistre une clôture `PERDU` et la copie passe à `PERDU` ; elle ne revient pas en rayon. La procédure de sanction pour perte reste à intégrer côté métier. Le journal garde les écritures couvertes, par exemple la clôture du prêt et la création de la sanction. [F-CIR-04, F-CIR-06 et F-CIR-09](CAHIER_DES_CHARGES.md#L328) · [Effets d’une clôture](database/schema.sql#L914)
 
 ### G. Détecter un manque, acheter et recevoir une copie
 
@@ -436,7 +426,7 @@ flowchart LR
     D --> E["Le bibliothécaire crée exemplaire<br/>La copie rejoint sa notice"]
 ```
 
-**Exemple avec Les Misérables.** Lina et M. Diallo ont une demande active et les trois copies sont prises. Au passage prévu de nuit, la fonction peut créer `ACH01`. La personne habilitée vérifie le budget. Le rôle exact de validation n’est pas défini dans le cahier. Pour l’exemple, l’administratrice Nadia approuve et le service d’achat passe la commande. Après la commande, la bibliothèque a toujours trois copies. Quand la quatrième arrive, le bibliothécaire la réceptionne sous `EX-0004` et crée une ligne liée à `N42`. Si une demande attend encore, le parcours de réception doit relancer l’attribution de la file. Le traitement ne commande jamais un livre à lui seul. [F-INN-03](CAHIER_DES_CHARGES.md#L550) · [Déclencheur planifié et règle SQL](database/schema.sql#L1302)
+**Exemple avec Les Misérables.** Lina et M. Diallo ont une demande active et les trois copies sont prises. Au passage prévu de nuit, la fonction peut créer `ACH01`. La personne habilitée vérifie le budget. Le rôle exact de validation n’est pas défini dans le cahier. Pour l’exemple, l’administratrice Nadia approuve et le service d’achat passe la commande. Après la commande, la bibliothèque a toujours trois copies. Quand la quatrième arrive, le bibliothécaire la réceptionne sous `EX-0004` et crée une ligne liée à `N42`. Si une demande attend encore, le parcours de réception doit relancer l’attribution de la file. Le traitement ne commande jamais un livre à lui seul. [F-INN-03](CAHIER_DES_CHARGES.md#L550) · [Déclencheur planifié et règle SQL](database/schema.sql#L1346)
 
 ### H. Préparer un e-mail ou un message du portail
 
@@ -459,7 +449,7 @@ flowchart LR
     B --> C["PostgreSQL met à jour la règle"]
     C -->|Écritures suivies| J["journal_audit<br/>avant, après, auteur, date"]
     C -->|Nouvelle opération| P["Contrôles du prêt ou de la réservation"]
-    T["Tâche de nuit prévue"] --> S["Calculer stat_jour à partir des opérations"]
+    T["Période demandée et droits vérifiés"] --> S["PostgreSQL regroupe les opérations par date"]
     S --> X["Express renvoie les chiffres autorisés"]
     X --> R["React affiche les filtres et reçoit les données"]
     R --> G["Chart.js dessine le graphique"]
@@ -476,7 +466,7 @@ flowchart LR
 | Tables et liens, unicité des codes, protection contre deux prêts ouverts sur la même copie. | Formulaires, scan, recherche, contrôle des droits côté serveur et retours d’erreur clairs. |
 | Calcul des échéances et vérifications des prêts, prolongation, retour, retard et sanctions. | Interfaces du comptoir et du portail, activation et récupération du mot de passe, gestion des comptes. |
 | File de réservation, attribution, fonctions d’expiration et préparation de certains messages. | Déclenchement après tous les événements concernés, tâches planifiées, service SMTP et préférences de notification. |
-| Tables de réglage, fermeture, audit, statistiques et suggestion d’achat. | Écrans d’administration et d’achat, imports et simulation, exports, planification et tableaux de bord. |
+| Réglages, calendrier, audit, suggestions d’achat et calcul des statistiques à la demande. | Écrans d’administration et d’achat, imports et simulation, exports, planification et tableaux de bord. |
 
 Le modèle fait la différence entre **l’état d’une copie** et **sa disponibilité réelle**. Il garde l’historique quand un prêt se termine, quand un dossier est désactivé et quand une fiche est archivée. Le contrôle final de chaque action appartient au serveur, même si le navigateur masque les boutons interdits. Ce guide utilise la convention du script qui compte les jours ouverts un à un. Le cahier formule aussi une règle de report quand une échéance tombe un jour fermé ; les deux approches peuvent donner des dates différentes. Pour choisir la règle à mettre en production, le cahier fait foi.
 

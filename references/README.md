@@ -21,7 +21,7 @@ les règles métier sont les **`RM-01` à `RM-19` du §8**. Si un dépôt dit le
 | `dawoodmuzammil/library_management_system` | Node + Express + Sequelize | — | Relations et validations côté ORM, middleware d'erreurs. | Les trois seuls modèles (Book/Loan/User), sans adhérent ni exemplaire. |
 | `reactchartjs/react-chartjs-2` | React + Chart.js | MIT | Le wrapper officiel des graphiques du tableau de bord (§13). | — |
 | `shadcn-ui/ui` | React + Tailwind | MIT | Les composants d'interface : tableaux filtrables, badges de statut, modales, tiroirs mobiles, toasts. | Le monorepo entier : on installe les composants un par un via la CLI. |
-| `node-cron/node-cron` | Node | ISC | La planification des six tâches quotidiennes du §11.4. | — |
+| `node-cron/node-cron` | Node | ISC | La planification des traitements du §11.5. | — |
 
 ---
 
@@ -157,15 +157,13 @@ import cron from 'node-cron';
 cron.schedule('0 7 * * *', () => detecterRetards(), { timezone: 'Europe/Paris' });
 ```
 
-**Correspondance avec le §11.4 :**
+**Correspondance avec le §11.5 :**
 
 | Tâche | Fréquence | Règle |
 | :--- | :--- | :--- |
-| Détecter les retards et créer les sanctions | quotidienne, 7 h | RM-12, RM-13 |
-| Envoyer les alertes J-3 / J-1 | quotidienne, 8 h | RM-09 |
-| Relances J+1 / J+7 / J+15 | quotidienne, 9 h | RM-14 |
-| Expirer les réservations non retirées (48 h) | toutes les heures | RM-11 |
-| Recalculer `stat_jour` | quotidienne, 2 h | §13 |
+| Envoyer les alertes J-3 / J-1 | quotidienne, 8 h | RM-14 |
+| Relances J+1 / J+7 / J+15 | quotidienne, 8 h | RM-15 |
+| Expirer les réservations non retirées | toutes les heures | RM-11 |
 | Purger / archiver | mensuelle | §12.7 |
 
 **Règles internes :** toute tâche est **idempotente** (la relancer deux fois ne crée pas deux

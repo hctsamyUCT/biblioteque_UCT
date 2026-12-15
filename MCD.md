@@ -6,7 +6,7 @@ Encadrant : Ramzi Benali
 
 > **Documents liés**
 > - `CAHIER_DES_CHARGES.md` §12 — dictionnaire de données d'origine (les besoins).
-> - `database/schema.sql` — traduction complète de ce MCD en PostgreSQL (17 tables, 15 énumérations, 25 triggers, 8 vues).
+> - [Schéma PostgreSQL](database/schema.sql) et [tests de circulation](database/tests.sql).
 > - `references/library-manager-app/` — dépôt d'inspiration pour les triggers. Il n'est **pas** recopié : voir §9.3.
 
 ---
@@ -19,8 +19,8 @@ Méthode Merise, trois niveaux :
 
 | Niveau | Ce qu'on décrit | Où |
 | :--- | :--- | :--- |
-| **MCD** | Entités, associations, cardinalités, règles de gestion | §3 à §6 |
-| **MLD** | Tables, clés primaires et étrangères, types, contraintes | §7 |
+| **MCD** | Entités, associations, cardinalités, règles de gestion | §3 |
+| **MLD** | Tables, clés primaires et étrangères, types, contraintes | §4 à §7 |
 | **MPD** | Le script PostgreSQL exécutable | `database/schema.sql` |
 
 **Ce que ce modèle doit rendre impossible** — c'est le vrai critère de réussite :
@@ -33,7 +33,7 @@ Méthode Merise, trois niveaux :
 
 ---
 
-## 2. Conventions
+## 2. Conventions de mise en œuvre
 
 | Sujet | Choix | Raison |
 | :--- | :--- | :--- |
@@ -50,49 +50,50 @@ Méthode Merise, trois niveaux :
 | Ce qu'on ne crée pas | Pourquoi |
 | :--- | :--- |
 | `notice.nombre_disponible` | Devient faux au premier prêt non synchronisé |
-| `pret.statut = 'EN_RETARD'` | Se déduit de `date_echeance < current_date` ; un statut stocké peut mentir |
+| `pret.statut = 'EN_RETARD'` | Se déduit de `statut = 'EN_COURS' AND date_echeance < current_date` ; un statut stocké peut mentir |
 | `adherent.nb_emprunts_en_cours` | Se compte en temps réel ; un compteur dérive dès qu'un retour échoue |
 
 ---
 
 ## 3. Diagramme global
 
-```mermaid
-erDiagram
-    UTILISATEUR ||--o| ADHERENT : "compte de"
-    NOTICE ||--o{ EXEMPLAIRE : "possede"
-    NOTICE ||--o{ NOTICE_AUTEUR : "ecrit par"
-    AUTEUR ||--o{ NOTICE_AUTEUR : "signe"
-    NOTICE ||--o{ NOTICE_GENRE : "classe dans"
-    GENRE ||--o{ NOTICE_GENRE : "regroupe"
-    EXEMPLAIRE ||--o{ PRET : "est prete dans"
-    ADHERENT ||--o{ PRET : "emprunte"
-    ADHERENT ||--o{ RESERVATION : "demande"
-    NOTICE ||--o{ RESERVATION : "concerne"
-    ADHERENT ||--o{ SANCTION : "subit"
-    ADHERENT ||--o{ NOTIFICATION : "recoit"
-    PRET ||--o{ NOTIFICATION : "declenche"
-    NOTICE ||--o{ SUGGESTION_ACQUISITION : "suggere"
-```
+![MCD Merise de la bibliothèque UCT](MCD_UCT_Merise.svg)
 
-**17 tables, trois familles :**
+[Image haute définition](MCD_UCT_Merise.png) · [Dossier de soutenance avec MCD et MLD](MCD_MLD_Soutenance_UCT_Complet.docx)
 
-| Famille | Tables | Rôle |
-| :--- | :--- | :--- |
-| Référentiel documentaire | `notice`, `auteur`, `notice_auteur`, `genre`, `notice_genre`, `exemplaire` | Ce que la bibliothèque possède |
-| Usagers et circulation | `utilisateur`, `adherent`, `pret`, `reservation`, `sanction`, `notification` | Ce qui se passe au quotidien |
-| Pilotage et technique | `parametre`, `journal_audit`, `stat_jour`, `jour_fermeture`, `suggestion_acquisition` | Ce qui fait tourner et décider |
+Le **MCD** présente **14 entités et 19 associations**. Les identifiants propres à chaque entité sont soulignés. Les ovales indiquent les associations et chaque cardinalité se lit du côté de l’entité concernée. L’ordre de signature appartient à l’association **Signer**.
 
-Deux entités sont **volontairement séparées** alors qu'elles se ressemblent :
+### Associations et cardinalités
 
-- **`notice`** = l'œuvre (« Les Misérables »). C'est ce qu'on cherche, ce qu'on réserve.
-- **`exemplaire`** = l'objet physique (« l'exemplaire 3, code d’exemplaire EX-0002, rayon R4 »). C'est ce qu'on scanne, ce qu'on prête, ce qu'on répare.
+| Entité A | Côté A | Association | Côté B | Entité B |
+|---|:---:|---|:---:|---|
+| Auteur | 0,N | Signer (ordre) | 0,N | Notice |
+| Genre | 0,N | Classer | 0,N | Notice |
+| Notice | 0,N | Décrire | 1,1 | Exemplaire |
+| Notice | 0,N | Concerner | 1,1 | Réservation |
+| Notice | 0,N | Proposer | 1,1 | Suggestion d’acquisition |
+| Exemplaire | 0,N | Attribuer | 0,1 | Réservation |
+| Exemplaire | 0,N | Prêter | 1,1 | Prêt |
+| Adhérent | 0,N | Demander | 1,1 | Réservation |
+| Adhérent | 0,N | Emprunter | 1,1 | Prêt |
+| Prêt | 0,N | Motiver | 0,1 | Sanction |
+| Adhérent | 0,N | Subir | 1,1 | Sanction |
+| Adhérent | 0,N | Recevoir | 1,1 | Notification |
+| Utilisateur | 0,1 | Associer | 0,1 | Adhérent |
+| Utilisateur | 0,N | Enregistrer | 0,1 | Prêt |
+| Utilisateur | 0,N | Lever | 0,1 | Sanction |
+| Utilisateur | 0,N | Traiter | 0,1 | Suggestion d’acquisition |
+| Utilisateur | 0,N | Modifier | 0,1 | Paramètre |
+| Utilisateur | 0,N | Agir | 0,1 | Journal d’audit |
+| Utilisateur | 0,N | Déclarer | 1,1 | Jour de fermeture |
 
-Confondre les deux est l'erreur de conception la plus fréquente dans les projets de bibliothèque : elle interdit d'avoir trois copies du même livre dont une seule est empruntée.
+Un exemplaire peut connaître plusieurs prêts et plusieurs attributions successives. À un instant donné, un prêt ouvert exclut toute mise de côté et une seule réservation prête peut retenir la copie. Le retrait exige la bonne copie, le bon lecteur et un délai encore valide. Une demande en attente vise seulement la notice. Une annulation ou une expiration rend la copie disponible pour la suite de la file.
 
----
+Une sanction manuelle peut exister sans prêt. Une sanction de retard exige le prêt du lecteur concerné. Le prêt et la réservation peuvent déclencher un message, mais la seule association de la notification désigne son destinataire. Une fermeture est rattachée au dernier administrateur qui l’a validée. Un calcul d’échéance consulte plusieurs dates, sans associer chaque prêt à une fermeture.
 
-## 4. Entités et attributs
+## 4. MLD et dictionnaire relationnel
+
+Les deux associations plusieurs-à-plusieurs deviennent `notice_auteur` et `notice_genre`. Les autres associations se traduisent par des clés étrangères. Le MLD comporte **16 tables**. Le numéro de carte et le code d’exemplaire identifient les objets au comptoir. Des identifiants techniques stables portent leurs relations en base.
 
 Légende : **`PK`** clé primaire · **`FK`** clé étrangère · *(nul)* = autorisé vide.
 
@@ -211,7 +212,7 @@ La position affichée est calculée par `row_number()` depuis `date_demande`, av
 | :--- | :--- | :--- | :--- |
 | `id` | uuid | PK | — |
 | `adherent_id` | uuid | FK | Qui |
-| `pret_id` | uuid | FK *(nul)* | Prêt fautif |
+| `pret_id` | uuid | FK, obligatoire pour `RETARD` | Prêt du même adhérent |
 | `type` | enum | `RETARD` / `ABUS` / `PERTE` / `AUTRE` | Origine |
 | `motif` | varchar(255) | non nul | Texte affiché au lecteur |
 | `date_debut`, `date_fin` | date | `date_fin ≥ date_debut` | Fenêtre |
@@ -223,8 +224,7 @@ La position affichée est calculée par `row_number()` depuis `date_demande`, av
 | :--- | :--- | :--- | :--- |
 | `id` | uuid | PK | — |
 | `adherent_id` | uuid | FK | Destinataire |
-| `pret_id` | uuid | FK *(nul)* | Prêt déclencheur |
-| `reservation_id` | uuid | FK *(nul)* | Réservation concernée |
+| `empreinte` | bytea | Obligatoire pour les alertes et relances de prêt | Dédoublonnage par opération |
 | `type` | enum | 12 valeurs | J-3, J-1, relances… |
 | `canal` | enum | `EMAIL` / `IN_APP` | Préférences |
 | `statut_envoi` | enum | `EN_ATTENTE` / `ENVOYE` / `ECHEC` / `ANNULE` | Suivi |
@@ -232,7 +232,7 @@ La position affichée est calculée par `row_number()` depuis `date_demande`, av
 | `jour_envoi` | date | généré (Europe/Paris) | **Anti-doublon RM-19** |
 | `contenu` | text | *(nul)* | Corps du message |
 
-Index unique partiel `(pret_id, type, jour_envoi)` : un même type d'alerte ne peut pas partir deux fois le même jour pour le même prêt.
+L’index unique partiel `(empreinte, type, jour_envoi)` applique `RM-19`. La fonction de rappel calcule une empreinte SHA-256 de l’identifiant du prêt. Deux prêts à la même échéance restent distincts. Le contenu est préparé quand l’opération est connue. Le destinataire se retrouve par `adherent_id`.
 
 ### 4.11 `PARAMETRE`
 
@@ -247,40 +247,25 @@ Index unique partiel `(pret_id, type, jour_envoi)` : un même type d'alerte ne p
 
 ### 4.12 `JOURNAL_AUDIT` — ajout seul
 
-`id` bigserial PK · `acteur_id` FK *(nul : action système)* · `action` · `entite` · `entite_id` uuid *(nul pour `parametre`, dont la clé est textuelle)* · `valeur_avant` jsonb · `valeur_apres` jsonb · `ip` inet · `horodatage`.
+`id` bigserial PK · `acteur_id` FK *(nul : action système)* · `action` · `entite` · `entite_id` uuid *(nul pour les paramètres et les fermetures, identifiés par une clé ou une date)* · `valeur_avant` jsonb · `valeur_apres` jsonb · `ip` inet · `horodatage`.
 
 ### 4.13 Tables de pilotage
 
 | Table | Attributs | Rôle |
 | :--- | :--- | :--- |
-| `STAT_JOUR` | `jour` PK, `nb_prets`, `nb_retours`, `nb_retards`, `nb_adherents_actifs`, `nb_reservations`, `maj_le` | Agrégats quotidiens |
-| `JOUR_FERMETURE` | `jour` PK, `libelle` | Fériés et fermetures (RM-13) |
-| `SUGGESTION_ACQUISITION` | `id`, `notice_id` FK, `motif`, `nb_reservations`, `statut`, `traite_par`, `traite_le` | Sentinelle de rupture (F-INN-03) |
+| `JOUR_FERMETURE` | `jour` PK, `libelle`, `modifie_par` FK obligatoire | Dernier administrateur ayant validé la date (RM-13, F-ADM-07) |
+| `SUGGESTION_ACQUISITION` | `id`, `notice_id` FK, `motif`, `nb_reservations`, `statut`, `traite_par` FK facultative, `traite_le` | Sentinelle de rupture (F-INN-03) |
 
 ---
 
-## 5. Associations et cardinalités
+## 5. Intégrité des relations
 
-Notation : `(min, max)` du côté de l'entité citée.
-
-| Entité A | A | B | Entité B | Règle de gestion |
-| :--- | :-: | :-: | :-: | :--- |
-| `UTILISATEUR` | (0,1) | (1,1) | `ADHERENT` | Un compte peut être rattaché à au plus un dossier ; un dossier a au plus un compte |
-| `NOTICE` | (1,1) | (0,N) | `EXEMPLAIRE` | Une notice possède 0 à N exemplaires (notice en préparation autorisée) |
-| `NOTICE` | (1,1) | (0,N) | `AUTEUR` | N-N avec ordre de signature |
-| `NOTICE` | (1,1) | (0,N) | `GENRE` | N-N thématique |
-| `EXEMPLAIRE` | (1,1) | (0,N) | `PRET` | 1 → 0,N **historique** ; au plus 1 actif à la fois |
-| `ADHERENT` | (1,1) | (0,N) | `PRET` | Un adhérent sans prêt est normal |
-| `ADHERENT` | (1,1) | (0,N) | `RESERVATION` | Maximum 3 actives (RM-10) |
-| `NOTICE` | (1,1) | (0,N) | `RESERVATION` | File FIFO par `date_demande`, puis `id` |
-| `ADHERENT` | (1,1) | (0,N) | `SANCTION` | Une seule active à un instant donné (fenêtre de dates) |
-| `ADHERENT` | (1,1) | (0,N) | `NOTIFICATION` | Traçabilité des envois |
-| `PRET` | (1,1) | (0,N) | `NOTIFICATION` | J-3, J-1, J+1, J+7, J+15 |
-| `NOTICE` | (1,1) | (0,N) | `SUGGESTION_ACQUISITION` | File d'achat |
-
-**Cardinalités qui ne sont pas dans le schéma mais dans les triggers** — parce qu'elles dépendent de paramètres modifiables : quota d'emprunts (RM-04→06), quota de réservations (RM-10), nombre de prolongations (RM-07), plafond de suspension (RM-09).
-
----
+| Vérification | Garantie PostgreSQL |
+|---|---|
+| La copie correspond au titre réservé | `reservation(exemplaire_id, notice_id)` référence `exemplaire(id, notice_id)`. La copie et la limite sont absentes en attente et obligatoires à l’attribution. |
+| Le prêt appartient à la personne sanctionnée | `sanction(pret_id, adherent_id)` référence `pret(id, adherent_id)`. Un seul retard est sanctionné par prêt. |
+| Une copie ne peut servir deux lecteurs | Index uniques partiels sur les prêts ouverts et les réservations prêtes. Les contrôles verrouillent la copie pendant l’attribution et le prêt. |
+| Le calendrier est administré | Le serveur transmet l’acteur authentifié. La base vérifie son rôle `ADMIN` et son statut `ACTIF`, renseigne `modifie_par` et journalise l’écriture. |
 
 ## 6. Règles de gestion portées par la base
 
@@ -292,7 +277,7 @@ Notation : `(min, max)` du côté de l'entité citée.
 | RG-4 | `date_echeance > date_pret` | `CHECK` | Insertion refusée |
 | RG-5 | `date_retour ≥ date_pret` | `CHECK` | Insertion refusée |
 | RG-6 | Aucune suppression d'une notice liée | trigger `BEFORE DELETE` | Exception `42501` |
-| RG-7 | Suppression logique uniquement | triggers sur `adherent`, `notice`, `exemplaire`, `pret`, `sanction`, `notification` | Exception `42501` |
+| RG-7 | Suppression logique uniquement | triggers sur `adherent`, `notice`, `exemplaire`, `pret`, `sanction`, `notification`, `reservation`, `jour_fermeture` | Exception `42501` |
 | RG-8 | Une réservation active par couple | index unique partiel | Doublon refusé |
 | RG-9 | Clé ISBN valide | fonction `isbn_valide()` en `CHECK` | ISBN faux refusé |
 | RG-10 | Journal en ajout seul | trigger `BEFORE UPDATE OR DELETE` | Exception `42501` |
@@ -307,7 +292,7 @@ Notation : `(min, max)` du côté de l'entité citée.
 
 | Élément du MCD | Traduction relationnelle |
 | :--- | :--- |
-| Entité indépendante | Table, PK `uuid` |
+| Entité indépendante | Table avec identifiant propre |
 | Association 1-N | FK du côté N (`exemplaire.notice_id`, `pret.adherent_id`…) |
 | Association N-N simple | Table d'association, PK composite (`notice_genre`) |
 | Association N-N porteuse (`ordre`) | Table d'association + attribut (`notice_auteur`) |
@@ -317,9 +302,9 @@ Notation : `(min, max)` du côté de l'entité citée.
 | Type fermé | `ENUM` nommé |
 | Calcul dérivé | Vue ou fonction, jamais une colonne |
 
-**Choix de clés :** aucun identifiant métier n'est utilisé comme clé primaire. Le numéro de carte, l'ISBN et le code d’exemplaire sont **uniques mais pas clés** : ils peuvent être corrigés un jour (carte refaite, ISBN mal saisi à l'import) sans réécrire tout l'historique. Les UUID survivent à une fusion de bases ou à un import d'un autre logiciel.
+Les clés primaires sont généralement des UUID. Le calendrier utilise `jour`, les paramètres `cle`, le journal un numéro séquentiel et les deux tables d’association un couple d’identifiants.
 
-**Intégrité référentielle :** `ON DELETE RESTRICT` par défaut sur les entités historiques, `CASCADE` uniquement sur les tables d'association pures (`notice_auteur`, `notice_genre`) où la suppression n'efface aucune donnée métier.
+PostgreSQL utilise `NO ACTION` par défaut. Les deux tables d’association emploient `CASCADE`. Les protections des entités historiques interdisent leur suppression.
 
 ---
 
@@ -331,7 +316,7 @@ C'est la partie qui distingue ce modèle de `library-manager-app`. Dans le dép�
 | :--- | :--- | :--- |
 | Cet exemplaire est-il prêtable ? | statut physique `DISPONIBLE`, aucun prêt ouvert et aucune réservation affectée | `fn_exemplaire_disponible(uuid)` |
 | Combien d'exemplaires disponibles ? | comptage à la volée | `vue_notice_disponibilite` |
-| Ce prêt est-il en retard ? | `date_echeance < current_date` | `vue_pret.en_retard` |
+| Ce prêt est-il en retard ? | `statut = 'EN_COURS' AND date_echeance < current_date` | `vue_pret.en_retard` |
 | De combien de jours ? | `current_date - date_echeance` | `vue_pret.jours_retard` |
 | Ce lecteur peut-il emprunter ? | quota, retards, suspension, validité | `vue_adherent_dossier.peut_emprunter` |
 | Combien lui reste-t-il de places ? | `quota - prêts en cours` | `vue_adherent_dossier.quota_restant` |
@@ -341,7 +326,7 @@ C'est la partie qui distingue ce modèle de `library-manager-app`. Dans le dép�
 | Faut-il acheter ce titre ? | réservations ≥ 2 et 0 disponible | `fn_generer_suggestions()` |
 | Quelle place dans la file ? | classement des demandes actives par date et identifiant | `vue_file_attente.rang` |
 
-**Conséquence sur les performances :** toutes ces lectures passent par des index (`ux_pret_actif_par_exemplaire`, `ix_pret_echeance`, `ix_reservation_file`). À l'échelle du projet (quelques milliers de notices, dizaines de milliers de prêts), le calcul reste instantané. Le tableau de bord, lui, ne lit jamais `pret` en entier : il lit `stat_jour`, alimenté la nuit.
+`fn_statistiques_periode($1, $2)` lit les opérations de la période demandée et restitue une ligne par date, jours à zéro compris. Le cumul des prêts commence au premier jour du filtre. Les prêts en retard se comptent en fin de journée, les emprunteurs distincts sur douze mois glissants. Aucune tâche de recalcul nocturne n’est nécessaire.
 
 ---
 
@@ -357,6 +342,10 @@ C'est la partie qui distingue ce modèle de `library-manager-app`. Dans le dép�
 | `trg_40_pret_apres_insert` | AFTER INSERT `pret` | Réservation honorée, file servie ; disponibilité calculée depuis le prêt |
 | `trg_50_pret_apres_update` | AFTER UPDATE `pret` | Sanction si retard, disponibilité recalculée, file servie |
 | `trg_10_reservation_avant_insert` | BEFORE INSERT | Ordre FIFO, quotas (RM-10), validité du dossier |
+| `trg_15_reservation_avant_update` | BEFORE UPDATE | Vérifie la file, la copie, les transitions et le retrait |
+| `trg_30_apres_annulation` | AFTER UPDATE | Sert la file après annulation |
+| `trg_15_proteger_copie` | BEFORE UPDATE | Protège le titre et les copies en circulation |
+| `trg_10_fermeture_admin` | BEFORE I/U | Vérifie l’administrateur et renseigne son compte |
 | `trg_10_journal_append_only` | BEFORE U/D `journal_audit` | Refuse toute modification du journal |
 | `trg_40_*_audit` | AFTER I/U/D | Écrit `journal_audit` avec avant / après |
 | `trg_30_*_interdire_suppression` | BEFORE DELETE | Force l'archivage logique |
@@ -400,7 +389,7 @@ Le statut ne décrit que l'état physique : `DISPONIBLE`, `A_REMETTRE_EN_ETAT`, 
 | `EN_COURS` | Création | Oui |
 | `TERMINE` | Retour (`fn_enregistrer_retour`) | Oui |
 | `PERDU` | Décision du bibliothécaire | Oui |
-| `EN_RETARD` | `date_echeance < current_date` | **Non, calculé** |
+| `EN_RETARD` | `statut = 'EN_COURS' AND date_echeance < current_date` | **Non, calculé** |
 
 ### 10.3 Réservation
 
@@ -422,9 +411,9 @@ Le statut ne décrit que l'état physique : `DISPONIBLE`, `A_REMETTRE_EN_ETAT`, 
 
 | Sujet | État | Piste |
 | :--- | :--- | :--- |
-| Tests automatisés | Le script a été exécuté de bout en bout sur un PostgreSQL embarqué : 34 vérifications (prêt, échéance ouvrée, quota, retard, sanction, réservation, RM-12, RM-19, RGPD, KPI), toutes passées | Ajouter un `database/tests.sql` rejouable en CI |
+| Tests de circulation | [Scénarios PostgreSQL](database/tests.sql) à exécuter sur un schéma de test initialisé | Ajouter les tests de l’API dès son développement |
 | Recherche par auteur | Le `tsvector` ne couvre que `notice` | Vue de recherche joignant `auteur`, ou colonne dénormalisée alimentée par trigger |
-| Concurrence | Le contrôle de quota n'est pas verrouillé sur la ligne `adherent` | `SELECT … FOR UPDATE` dans `fn_verifier_eligibilite()` si le débit l'exige |
+| Concurrence | Verrous de ligne sur dossier et copie, index uniques partiels | Tester la charge et la reprise sur conflit avec plusieurs clients |
 | Partitionnement de `pret` | Non nécessaire à cette échelle | Partition par année si > 1 M de lignes |
 | Années valides | `CHECK` figé à 2100 | Contrainte en trigger pour lire l'année courante |
 | RM-18 et RM-19 | Portées par le schéma (statut, index unique) et non par `parametre` | Assumé : ce ne sont pas des valeurs que l'administrateur doit changer |

@@ -1,6 +1,6 @@
 # Bibliothèque UCT · Schémas de la base par parcours
 
-**Pour présenter une action au professeur, ouvre la fiche correspondante.** Elle montre qui déclenche l’action, les tables et colonnes que le système lit, puis les lignes qu’il crée ou modifie. Les exemples reprennent Lina et les mêmes codes que le [guide des 17 tables](GUIDE_BASE_DE_DONNEES.md). Le [MCD général](MCD.md#3-diagramme-global) sert à voir les relations entre les tables. Les schémas ci-dessous servent à suivre ce qui se passe dans le temps.
+**Pour présenter une action au professeur, ouvre la fiche correspondante.** Elle montre qui déclenche l’action, les tables et colonnes que le système lit, puis les lignes qu’il crée ou modifie. Les exemples reprennent Lina et les mêmes codes que le [guide des 16 tables](GUIDE_BASE_DE_DONNEES.md). Le [MCD général](MCD.md#3-diagramme-global) montre les associations entre les entités. Les schémas ci-dessous servent à suivre ce qui se passe dans le temps.
 
 | Si on te demande… | Ouvre ce schéma |
 |---|---|
@@ -63,7 +63,7 @@ flowchart LR
 | `auteur` et `notice_auteur` | `auteur.id`, `auteur.nom`, `auteur.prenom`, `notice_auteur.notice_id`, `notice_auteur.auteur_id`, `notice_auteur.ordre` | **Lire ou créer** la fiche auteur, puis **créer** son lien vers la notice. |
 | `genre` et `notice_genre` | `genre.id`, `genre.libelle`, `notice_genre.notice_id`, `notice_genre.genre_id` | **Lire** les genres choisis, puis **créer** une association par choix. |
 
-**SQL actuel et application prévue.** Les liens et l’unicité existent, tout comme la préparation du champ de recherche. Les écrans, la simulation d’import, la recherche par ISBN et les filtres restent à intégrer. Une recherche de catalogue peut suivre `notice_auteur` et `notice_genre` et calculer la disponibilité à partir des copies, des prêts et des réservations. Un prêt ne décrémente aucun compteur de stock. [F-CAT-01 à F-CAT-05](CAHIER_DES_CHARGES.md#L280) · [F-INT-01 et F-INT-02](CAHIER_DES_CHARGES.md#L451) · [Recherche calculée](database/schema.sql#L1426)
+**SQL actuel et application prévue.** Les liens et l’unicité existent, tout comme la préparation du champ de recherche. Les écrans, la simulation d’import, la recherche par ISBN et les filtres restent à intégrer. Une recherche de catalogue peut suivre `notice_auteur` et `notice_genre` et calculer la disponibilité à partir des copies, des prêts et des réservations. Un prêt ne décrémente aucun compteur de stock. [F-CAT-01 à F-CAT-05](CAHIER_DES_CHARGES.md#L280) · [F-INT-01 et F-INT-02](CAHIER_DES_CHARGES.md#L451) · [Recherche calculée](database/schema.sql#L1482)
 
 **À dire à l’oral.** « Une notice décrit l’édition. Chaque ligne d’exemplaire décrit un livre que je peux scanner. Les deux tables de liens permettent plusieurs auteurs ou genres sans dupliquer les noms. »
 
@@ -90,7 +90,7 @@ flowchart LR
 | `journal_audit` | `action`, `entite`, `entite_id`, `acteur_id`, `valeur_apres` | **Créer** la trace `CREATION` du prêt. |
 | `utilisateur`, `adherent`, `pret`, `exemplaire`, `notice` | `utilisateur.id`, `adherent.utilisateur_id`, `pret.adherent_id`, `pret.exemplaire_id`, `exemplaire.notice_id`, `notice.titre` | **Lire** le titre et le prêt pour *Mes emprunts*. Le serveur doit partir du compte authentifié et refuser l’accès au dossier d’un autre lecteur. |
 
-**SQL actuel et application prévue.** Les contrôles et les déclencheurs du prêt existent. Le script calcule l’échéance si elle n’est pas fournie. Lorsque la copie retirée est liée à une réservation active du lecteur pour cette notice, le script sait aussi passer cette demande à `RETIREE`. [F-CIR-01 à F-CIR-03](CAHIER_DES_CHARGES.md#L325) · [Contrôles SQL](database/schema.sql#L738) · [Effets après création](database/schema.sql#L847)
+**SQL actuel et application prévue.** Les contrôles et les déclencheurs du prêt existent. Le script calcule l’échéance si elle n’est pas fournie. Lorsque la copie retirée est liée à une réservation active du lecteur pour cette notice, le script sait aussi passer cette demande à `RETIREE`. [F-CIR-01 à F-CIR-03](CAHIER_DES_CHARGES.md#L325) · [Contrôles SQL](database/schema.sql#L739) · [Effets après création](database/schema.sql#L858)
 
 **À dire à l’oral.** « Ouvrir le dossier dit qui emprunte. Scanner le code dit quelle copie sort. C’est la ligne de prêt qui garde le lien entre les deux. »
 
@@ -127,7 +127,7 @@ flowchart TD
     C --> M["Créer une notification de disponibilité"]
     C -->|Le bibliothécaire lui remet la copie| D["Créer le prêt P83<br/>Faire passer R21 à RETIREE"]
     C -->|Délai dépassé lors du contrôle| E["EXPIREE<br/>Réexaminer la file"]
-    B -.->|Annulation| F["ANNULEE"]
+    B -.->|Annulation| F["ANNULEE<br/>Réexaminer la file"]
     C -.->|Annulation| F
 ```
 
@@ -137,9 +137,9 @@ flowchart TD
 | `reservation` | `id`, `notice_id`, `adherent_id`, `date_demande`, `statut`, `exemplaire_id`, `date_expiration` | **Créer** `R21` sans copie ni délai de retrait. **Lire** la file par date de demande puis identifiant. **Modifier** la ligne quand une copie est attribuée, retirée, expirée ou annulée. |
 | `exemplaire` et `pret` | `exemplaire.id`, `exemplaire.notice_id`, `exemplaire.statut`, `pret.exemplaire_id`, `pret.statut` | **Lire** les copies prêtables et les prêts ouverts. Au retrait, **créer** le prêt du lecteur. |
 | `parametre` | `cle`, `valeur` | **Lire** le quota de réservations et le délai de retrait, initialement 48 h. |
-| `notification` | `adherent_id`, `reservation_id`, `type`, `canal`, `statut_envoi` | **Créer** un message `RESERVATION_DISPONIBLE` à l’attribution. |
+| `notification` | `adherent_id`, `contenu`, `type`, `canal`, `statut_envoi` | **Créer** un message `RESERVATION_DISPONIBLE` à l’attribution. |
 
-**SQL actuel et application prévue.** Le SQL vérifie le dossier et protège contre une deuxième réservation active du même lecteur sur la même édition. Le serveur doit aussi vérifier que le titre est indisponible au moment de la demande. L’expiration sait relancer la file. Le passage horaire, l’annulation par l’utilisateur et la relance de la file après annulation ou réapprovisionnement doivent être raccordés aux parcours concernés. La position dans la file se calcule, elle n’est pas rangée dans une colonne. [F-RES-01 à F-RES-05](CAHIER_DES_CHARGES.md#L349) · [Attribution et expiration](database/schema.sql#L1079)
+**SQL actuel et application prévue.** Le SQL vérifie le dossier et protège contre une deuxième réservation active du même lecteur sur la même édition. La base refuse aussi un titre disponible ou une copie d’une autre notice. L’expiration et l’annulation relancent la file. Le serveur doit encore programmer le passage horaire, autoriser les annulations et servir la file à la réception de nouvelles copies. La position dans la file se calcule, elle n’est pas rangée dans une colonne. [F-RES-01 à F-RES-05](CAHIER_DES_CHARGES.md#L349) · [Attribution et expiration](database/schema.sql#L1113)
 
 ## 06. Retour retard et perte
 
@@ -161,10 +161,10 @@ flowchart LR
 | `exemplaire` | `code_exemplaire`, `id`, `notice_id`, `statut` | **Lire** la copie et son édition. En cas de perte, **modifier** le statut de la copie en `PERDU`. |
 | `pret` | `id`, `exemplaire_id`, `adherent_id`, `date_echeance`, `date_retour`, `statut` | **Lire** l’unique prêt en cours. **Modifier** la même ligne avec la date de clôture et `TERMINE` ou `PERDU`. |
 | `parametre` et `sanction` | `parametre.cle`, `parametre.valeur`, `sanction.adherent_id`, `sanction.pret_id`, `sanction.type`, `sanction.motif`, `sanction.date_debut`, `sanction.date_fin` | **Lire** le barème si le retour est tardif. **Créer** la période de suspension. Le contrôle ultérieur lit ces dates. |
-| `reservation` et `notification` | `reservation.notice_id`, `reservation.statut`, `reservation.exemplaire_id`, `reservation.date_expiration`, `notification.adherent_id`, `notification.pret_id`, `notification.reservation_id`, `notification.type` | **Modifier** la réservation choisie si une copie est attribuée. **Créer** les messages nécessaires, comme `SANCTION_RETARD`, `DOCUMENT_PERDU` ou `RESERVATION_DISPONIBLE` selon le cas. |
+| `reservation` et `notification` | `reservation.notice_id`, `reservation.statut`, `reservation.exemplaire_id`, `reservation.date_expiration`, `notification.adherent_id`, `notification.contenu`, `notification.type` | **Modifier** la réservation choisie si une copie est attribuée. **Créer** les messages nécessaires, comme `SANCTION_RETARD`, `DOCUMENT_PERDU` ou `RESERVATION_DISPONIBLE` selon le cas. |
 | `journal_audit` | `entite`, `entite_id`, `action`, `acteur_id`, `valeur_avant`, `valeur_apres` | **Créer** des traces pour les changements suivis, par exemple la modification du prêt et la création de la sanction. |
 
-**SQL actuel et application prévue.** Le retour au comptoir et les effets SQL existent. L’écran de déclaration de perte et le traitement métier de la sanction pour perte restent à intégrer. Le retard pendant le prêt est calculé à partir de l’échéance. Le système peut déjà bloquer un autre emprunt selon le réglage, avant même que le retour crée une sanction. [F-CIR-04, F-CIR-06 et F-CIR-09](CAHIER_DES_CHARGES.md#L328) · [Clôture du prêt](database/schema.sql#L915) · [Barème appliqué](database/schema.sql#L1126)
+**SQL actuel et application prévue.** Le retour au comptoir et les effets SQL existent. L’écran de déclaration de perte et le traitement métier de la sanction pour perte restent à intégrer. Le retard pendant le prêt est calculé à partir de l’échéance. Le système peut déjà bloquer un autre emprunt selon le réglage, avant même que le retour crée une sanction. [F-CIR-04, F-CIR-06 et F-CIR-09](CAHIER_DES_CHARGES.md#L328) · [Clôture du prêt](database/schema.sql#L914) · [Barème appliqué](database/schema.sql#L1187)
 
 ## 07. Notifications et e-mails
 
@@ -183,10 +183,10 @@ flowchart LR
 | Table | Colonnes utilisées | Ce qui se passe |
 |---|---|---|
 | `pret` ou `reservation` | `pret.id`, `pret.adherent_id`, `pret.statut`, `pret.date_echeance`, `reservation.id`, `reservation.adherent_id`, `reservation.statut`, `reservation.date_expiration` | **Lire** l’événement qui justifie le message. Un prêt à rendre demain peut produire `ALERTE_J1` ; une copie mise de côté produit `RESERVATION_DISPONIBLE`. |
-| `notification` | `id`, `adherent_id`, `pret_id`, `reservation_id`, `type`, `canal`, `contenu`, `statut_envoi`, `date_envoi`, `jour_envoi` | **Créer** la ligne du message et **modifier** ensuite son état. `date_envoi` désigne actuellement la mise en file. `jour_envoi` aide à éviter deux alertes du même type pour le même prêt et le même jour. |
+| `notification` | `id`, `adherent_id`, `empreinte`, `type`, `canal`, `contenu`, `statut_envoi`, `date_envoi`, `jour_envoi` | **Créer** la ligne du message et **modifier** ensuite son état. `date_envoi` désigne actuellement la mise en file. La combinaison de `jour_envoi`, `empreinte` et `type` évite deux alertes du même type pour le même prêt et le même jour. |
 | `adherent` | `id`, `email` | **Lire** l’adresse réelle du destinataire à partir du dossier lié au message. |
 
-**SQL actuel et application prévue.** Le script prépare déjà plusieurs messages, dont les alertes et relances de prêt si leur fonction est lancée, la disponibilité d’une réservation, la sanction de retard et la perte. Les déclencheurs du rappel de retrait, des deux alertes d’adhésion et du message de bienvenue restent à mettre en œuvre. Le service Node.js doit communiquer avec le serveur de messagerie SMTP. `ENVOYE` indiquera une remise acceptée par la messagerie. Un message `IN_APP` passe par le portail. [Les douze types et le trajet de l’e-mail](NOTIFICATIONS_ET_GRAPHIQUES.md) · [Préparation des alertes](database/schema.sql#L1194)
+**SQL actuel et application prévue.** Le script prépare déjà plusieurs messages, dont les alertes et relances de prêt si leur fonction est lancée, la disponibilité d’une réservation, la sanction de retard et la perte. Les déclencheurs du rappel de retrait, des deux alertes d’adhésion et du message de bienvenue restent à mettre en œuvre. Le service Node.js doit communiquer avec le serveur de messagerie SMTP. `ENVOYE` indiquera une remise acceptée par la messagerie. Un message `IN_APP` passe par le portail. [Les douze types et le trajet de l’e-mail](NOTIFICATIONS_ET_GRAPHIQUES.md) · [Préparation des alertes](database/schema.sql#L1258)
 
 ## 08. Réglages adhésion et audit
 
@@ -195,12 +195,13 @@ flowchart LR
 ```mermaid
 flowchart TD
     A["Une personne habilitée valide un changement"] -.-> B["Modifier un réglage dans parametre"]
-    A -.-> C["Ajouter une date dans jour_fermeture"]
+    A -.-> C["Administrateur actif · déclarer une fermeture"]
     A -.-> D["Modifier le dossier dans adherent"]
     B --> E["Règle utilisée au prochain calcul concerné"]
     C --> F["Date écartée pour les futures échéances calculées"]
     D --> G["Nouvelle validité ou nouveaux prêts bloqués"]
-    B --> J["Trace d’audit si la table est suivie"]
+    B --> J["Trace d’audit"]
+    C --> J
     D --> J
 ```
 
@@ -208,11 +209,11 @@ flowchart TD
 |---|---|---|
 | `utilisateur` | `id`, `role`, `statut` | **Lire** le compte de la personne qui agit. Le serveur doit vérifier ses droits avant l’écriture et fournir son identifiant à la transaction. |
 | `parametre` | `cle`, `valeur`, `type`, `description`, `modifie_par`, `modifie_le` | **Modifier** la valeur de `quota_pret_etudiant` de 3 à 4. Le serveur doit renseigner le compte de modification. La prochaine demande de prêt utilise le nouveau plafond. |
-| `jour_fermeture` | `jour`, `libelle` | **Créer ou modifier** une date particulière. Les week-ends fermés viennent, eux, de `parametre`. Les échéances déjà données ne sont pas recalculées automatiquement. |
+| `jour_fermeture` | `jour`, `libelle`, `modifie_par` | **Créer ou modifier** une date particulière. La base renseigne le compte administrateur validé et journalise le changement. Les week-ends fermés viennent, eux, de `parametre`. Les échéances déjà données ne sont pas recalculées automatiquement. |
 | `adherent` | `id`, `date_validite`, `statut`, `utilisateur_id` | **Modifier** la date de validité lors d’un renouvellement, ou le statut lors d’une désactivation. La personne conserve son identifiant, son compte lié et son historique. |
 | `journal_audit` | `acteur_id`, `action`, `entite`, `entite_id`, `valeur_avant`, `valeur_apres`, `horodatage` | **Créer** une trace pour les écritures suivies, dont `parametre` et `adherent`. Pour `parametre`, `entite_id` reste vide, car la clé est un texte visible dans les valeurs avant et après. |
 
-**SQL actuel et application prévue.** L’audit s’exécute dans la même transaction que l’écriture. Il suit six tables : `adherent`, `notice`, `exemplaire`, `pret`, `sanction`, `parametre`. La fonction actuelle ne renseigne pas `ip`, recopie les lignes entières et ne suit pas automatiquement les changements de `jour_fermeture`. Les droits, les écrans et le filtrage des données sensibles restent à intégrer. La désactivation d’un dossier bloque les nouveaux prêts et réservations. Le cahier prévoit une politique de conservation avant mise en production. [F-ADM-03, F-ADM-04, F-ADM-07](CAHIER_DES_CHARGES.md#L436) · [F-ADH-05 et F-ADH-06](CAHIER_DES_CHARGES.md#L304) · [RM-17](CAHIER_DES_CHARGES.md#L484) · [Déclencheurs d’audit](database/schema.sql#L1555)
+**SQL actuel et application prévue.** L’audit s’exécute dans la même transaction que l’écriture. Il suit sept tables, `adherent`, `notice`, `exemplaire`, `pret`, `sanction`, `parametre` et `jour_fermeture`. La fonction ne renseigne pas `ip` et recopie les lignes entières. Les droits, les écrans et le filtrage des données sensibles restent à intégrer. La désactivation d’un dossier bloque les nouveaux prêts et réservations. Le cahier prévoit une politique de conservation avant mise en production. [F-ADM-03, F-ADM-04, F-ADM-07](CAHIER_DES_CHARGES.md#L436) · [F-ADH-05 et F-ADH-06](CAHIER_DES_CHARGES.md#L304) · [RM-17](CAHIER_DES_CHARGES.md#L484) · [Déclencheurs d’audit](database/schema.sql#L1583)
 
 ## 09. Suggestion d’achat et réception
 
@@ -234,7 +235,7 @@ flowchart LR
 | `suggestion_acquisition` | `id`, `notice_id`, `motif`, `nb_reservations`, `statut`, `traite_par`, `traite_le`, `cree_le` | **Lire** si une proposition existe déjà. **Créer** la suggestion si la condition passe. Dans l’application prévue, **modifier** l’état à l’examen et à la commande. |
 | `utilisateur`, `notice` et `exemplaire` | `utilisateur.id`, `utilisateur.role`, `notice.id`, `exemplaire.notice_id`, `exemplaire.code_exemplaire`, `exemplaire.statut`, `exemplaire.date_acquisition` | **Lire** le compte habilité et l’édition de destination. **Créer** la copie uniquement à la réception. |
 
-**SQL actuel et application prévue.** `fn_generer_suggestions` sait produire la suggestion et écarte les notices avec une proposition `NOUVELLE`, `VALIDEE` ou `COMMANDEE`. Le lancement nocturne, le rôle exact autorisé à valider l’achat et l’interface de commande restent à intégrer. La suggestion ne contient pas de lien vers l’exemplaire reçu. À la réception, l’application doit aussi savoir réexaminer la réservation du premier lecteur en attente. [F-INN-03](CAHIER_DES_CHARGES.md#L550) · [Détection SQL](database/schema.sql#L1302) · [Tâche prévue](database/schema.sql#L1816)
+**SQL actuel et application prévue.** `fn_generer_suggestions` sait produire la suggestion et écarte les notices avec une proposition `NOUVELLE`, `VALIDEE` ou `COMMANDEE`. Le lancement nocturne, le rôle exact autorisé à valider l’achat et l’interface de commande restent à intégrer. La suggestion ne contient pas de lien vers l’exemplaire reçu. À la réception, l’application doit aussi savoir réexaminer la réservation du premier lecteur en attente. [F-INN-03](CAHIER_DES_CHARGES.md#L550) · [Détection SQL](database/schema.sql#L1346) · [Tâche prévue](database/schema.sql#L1932)
 
 ## 10. Statistiques et graphiques
 
@@ -242,12 +243,11 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    T["Tâche de nuit prévue"] -.-> A["PostgreSQL compte les opérations"]
+    R["React · choix de la période"] -.-> E["Express · contrôle des droits et des dates"]
+    E --> A["PostgreSQL · fn_statistiques_periode"]
     P["pret et reservation"] --> A
-    A --> S["stat_jour<br/>Une ligne de totaux par date"]
-    R["React · choix de la période"] -.-> E["Express · contrôle des droits et lecture des dates"]
-    S -.-> E
-    E -.-> D["React reçoit les dates et les valeurs"]
+    A --> S["Résultat par date et cumul sur la période"]
+    S -.-> D["Express renvoie les données à React"]
     D -.-> G["Chart.js dessine les deux barres"]
 ```
 
@@ -255,12 +255,11 @@ flowchart LR
 |---|---|---|
 | `pret` | `date_pret`, `date_retour`, `date_echeance`, `statut`, `adherent_id` | **Lire** les départs, retours, retards et dossiers concernés pour calculer les indicateurs journaliers. |
 | `reservation` | `date_demande` | **Lire** les demandes créées à la date calculée. L’attribution d’une copie un autre jour ne change pas la date de demande. |
-| `stat_jour` | `jour`, `nb_prets`, `nb_retours`, `nb_retards`, `nb_adherents_actifs`, `nb_reservations`, `maj_le` | **Créer ou modifier** une ligne pour le jour résumé. L’API lira `jour` et `nb_prets` pour dessiner les emprunts par jour. |
 | `utilisateur` | `id`, `role`, `statut` | **Lire** le compte qui demande les chiffres, avant de servir la réponse. |
 
-**SQL actuel et application prévue.** La fonction de calcul et les vues SQL existent. L’appel planifié, la route Express et le graphique React/Chart.js restent à raccorder. `stat_jour.nb_adherents_actifs` compte les personnes ayant un prêt qui couvre le jour. Cela diffère du KPI des emprunteurs sur douze mois dans le cahier. Pour un point historique, le calcul du retard se fonde sur les prêts encore ouverts lors du traitement et ne reconstitue pas entièrement l’historique des retards clôturés. [F-STA-01 et F-STA-04 à F-STA-06](CAHIER_DES_CHARGES.md#L417) · [Calcul journalier](database/schema.sql#L1245) · [Graphiques et exemple JSON](NOTIFICATIONS_ET_GRAPHIQUES.md#4-comment-les-quatre-technologies-fabriquent-un-graphique)
+**SQL actuel et application prévue.** La route Express doit appeler `fn_statistiques_periode($1, $2)`. Les 12 puis 18 prêts donnent des cumuls de 12 puis 30. La fonction inclut les dates sans mouvement, compte les retards encore ouverts en fin de journée et les emprunteurs distincts sur douze mois glissants. Le graphique reste à intégrer. [F-STA-01 et F-STA-04 à F-STA-06](CAHIER_DES_CHARGES.md#L417) · [Calcul journalier](database/schema.sql#L1825) · [Graphiques et exemple JSON](NOTIFICATIONS_ET_GRAPHIQUES.md#4-comment-les-quatre-technologies-fabriquent-un-graphique)
 
-## Où présenter chacune des 17 tables
+## Où présenter chacune des 16 tables
 
 | Table | Schéma à montrer en premier |
 |---|---|
@@ -280,6 +279,5 @@ flowchart LR
 | `jour_fermeture` | [08. Réglages adhésion et audit](#08-réglages-adhésion-et-audit) |
 | `journal_audit` | [08. Réglages adhésion et audit](#08-réglages-adhésion-et-audit) |
 | `suggestion_acquisition` | [09. Suggestion d’achat et réception](#09-suggestion-dachat-et-réception) |
-| `stat_jour` | [10. Statistiques et graphiques](#10-statistiques-et-graphiques) |
 
 Références consultées : [contrôle de prêt dans library-manager-app](references/library-manager-app/backend/database/init.sql#L149), [association Loan du modèle de démonstration](references/library_management_system/models/Loan.js#L37), [planification node-cron](references/node-cron/src/node-cron.ts#L52) et [composants de graphiques pour React](references/react-chartjs-2/src/typedCharts.ts#L42). Le dépôt de référence utilise un compteur de stock. Pour UCT, le cahier impose une disponibilité calculée par copie.

@@ -56,8 +56,8 @@
       "id": "postgres",
       "type": "database",
       "label": "PostgreSQL 16",
-      "sublabel": "17 tables · historiques · stat_jour · vues matérialisées",
-      "explanation": "Les 17 tables couvrent le référentiel, les usagers/circulation et le pilotage. Disponibilité, retards et quotas sont calculés. Références : CAHIER_DES_CHARGES.md §§ 11.4, 12 et 14.1."
+      "sublabel": "16 tables · historiques · statistiques à la demande",
+      "explanation": "Les 16 tables couvrent le référentiel, les usagers/circulation et le pilotage. Disponibilité, retards et quotas sont calculés. Références : CAHIER_DES_CHARGES.md §§ 11.4, 12 et 14.1."
     },
     {
       "id": "worker",
@@ -116,7 +116,7 @@
       "id": "worker-to-postgres",
       "from": "worker",
       "to": "postgres",
-      "label": "agrégats · expirations · anonymisation"
+      "label": "alertes · expirations · anonymisation"
     },
     {
       "id": "worker-to-email",
