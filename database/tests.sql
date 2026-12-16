@@ -132,3 +132,154 @@ BEGIN
     ASSERT (SELECT nb_retours=2 FROM fn_statistiques_periode(current_date,current_date));
 END $$;
 ROLLBACK;
+
+-- F-LEC-09, F-LEC-08, F-STA-02. Scénario indépendant du prêt au comptoir.
+BEGIN;
+SET LOCAL plpgsql.check_asserts = on;
+DO $$
+DECLARE
+    u1 uuid;
+    u2 uuid;
+    a1 uuid;
+    a2 uuid;
+    livre uuid;
+    suite uuid;
+    voisin uuid;
+    archive uuid;
+    auteur_test uuid;
+    genre_test uuid;
+    copie uuid;
+    debut timestamptz;
+BEGIN
+    INSERT INTO utilisateur(email,mot_de_passe_hash) VALUES ('u1@example.invalid','test') RETURNING id INTO u1;
+    INSERT INTO utilisateur(email,mot_de_passe_hash) VALUES ('u2@example.invalid','test') RETURNING id INTO u2;
+    INSERT INTO adherent(numero_carte,nom,prenom,type,email,date_validite,utilisateur_id)
+    VALUES ('L1','Test','L1','ETUDIANT','l1@example.invalid',current_date+90,u1) RETURNING id INTO a1;
+    INSERT INTO adherent(numero_carte,nom,prenom,type,email,date_validite,utilisateur_id)
+    VALUES ('L2','Test','L2','ETUDIANT','l2@example.invalid',current_date+90,u2) RETURNING id INTO a2;
+    INSERT INTO notice(titre) VALUES ('Premier') RETURNING id INTO livre;
+    INSERT INTO notice(titre) VALUES ('Même auteur') RETURNING id INTO suite;
+    INSERT INTO notice(titre) VALUES ('Même genre') RETURNING id INTO voisin;
+    INSERT INTO notice(titre,statut) VALUES ('Archive','ARCHIVE') RETURNING id INTO archive;
+    INSERT INTO auteur(nom) VALUES ('Auteur test') RETURNING id INTO auteur_test;
+    INSERT INTO genre(libelle) VALUES ('Genre test') RETURNING id INTO genre_test;
+    INSERT INTO notice_auteur(notice_id,auteur_id) VALUES (livre,auteur_test),(suite,auteur_test),(archive,auteur_test);
+    INSERT INTO notice_genre VALUES (livre,genre_test),(voisin,genre_test);
+    INSERT INTO exemplaire(code_exemplaire,notice_id) VALUES ('T1',livre) RETURNING id INTO copie;
+    INSERT INTO exemplaire(code_exemplaire,notice_id) VALUES ('T2',suite),('T3',voisin),('T4',archive);
+
+    PERFORM set_config('app.acteur_id','',true);
+    BEGIN
+        PERFORM fn_definir_favori(livre,true);
+        ASSERT false, 'Ajout anonyme';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    PERFORM set_config('app.acteur_id',u1::text,true);
+    BEGIN
+        PERFORM fn_definir_favori(archive,true);
+        ASSERT false, 'Ajout de notice archivée';
+    EXCEPTION WHEN no_data_found THEN NULL;
+    END;
+    PERFORM fn_definir_favori(livre,true);
+    SELECT ajoute_le INTO debut FROM fn_mes_favoris();
+    PERFORM fn_definir_favori(livre,true);
+    ASSERT (SELECT count(*)=1 AND min(ajoute_le)=debut FROM fn_mes_favoris());
+    ASSERT fn_exemplaire_disponible(copie);
+    ASSERT NOT EXISTS (SELECT 1 FROM reservation) AND NOT EXISTS (SELECT 1 FROM pret);
+    ASSERT NOT EXISTS (SELECT 1 FROM fn_recommandations_lecteur());
+    PERFORM fn_personnaliser_carnet(true);
+    ASSERT (SELECT count(*)=2 FROM fn_recommandations_lecteur());
+    ASSERT EXISTS (SELECT 1 FROM fn_recommandations_lecteur() WHERE notice_id=suite AND motif='Auteur en commun');
+    ASSERT EXISTS (SELECT 1 FROM fn_recommandations_lecteur() WHERE notice_id=voisin AND motif='Genre en commun');
+    ASSERT NOT EXISTS (SELECT 1 FROM fn_recommandations_lecteur() WHERE notice_id IN (archive,livre));
+    PERFORM fn_definir_favori(suite,true);
+    ASSERT (SELECT count(*)=1 FROM fn_mes_favoris(1,1));
+    ASSERT NOT EXISTS (SELECT 1 FROM fn_recommandations_lecteur() WHERE notice_id=suite);
+    PERFORM fn_definir_favori(suite,false);
+    PERFORM fn_definir_favori(livre,false);
+    PERFORM fn_definir_favori(livre,false);
+    ASSERT NOT EXISTS (SELECT 1 FROM fn_mes_favoris());
+    ASSERT NOT EXISTS (SELECT 1 FROM fn_recommandations_lecteur());
+    PERFORM fn_definir_favori(livre,true);
+    ASSERT (SELECT count(*)=1 FROM favori WHERE adherent_id=a1 AND notice_id=livre);
+    PERFORM fn_personnaliser_carnet(false);
+    ASSERT NOT EXISTS (SELECT 1 FROM fn_recommandations_lecteur());
+    ASSERT (SELECT count(*)=1 FROM fn_mes_favoris());
+
+    PERFORM set_config('app.acteur_id',u2::text,true);
+    ASSERT NOT EXISTS (SELECT 1 FROM fn_mes_favoris());
+    -- Un superutilisateur contourne les politiques de lignes même avec FORCE.
+    IF row_security_active('favori') THEN
+        ASSERT NOT EXISTS (SELECT 1 FROM favori WHERE adherent_id=a1);
+        UPDATE favori SET retire_le=clock_timestamp() WHERE adherent_id=a1;
+        ASSERT NOT FOUND, 'Modification de la liste d’un autre adhérent';
+        BEGIN
+            INSERT INTO favori(adherent_id,notice_id) VALUES (a1,voisin);
+            ASSERT false, 'Ajout pour un autre adhérent';
+        EXCEPTION WHEN insufficient_privilege THEN NULL;
+        END;
+    END IF;
+    PERFORM fn_definir_favori(livre,true);
+    UPDATE notice SET statut='ARCHIVE' WHERE id=livre;
+    ASSERT EXISTS (SELECT 1 FROM fn_mes_favoris() WHERE notice_id=livre AND archivee AND nb_disponibles=0);
+    PERFORM fn_definir_favori(livre,false);
+    ASSERT NOT EXISTS (SELECT 1 FROM fn_mes_favoris());
+    UPDATE notice SET statut='ACTIVE' WHERE id=livre;
+    PERFORM fn_personnaliser_carnet(true);
+    INSERT INTO pret(adherent_id,exemplaire_id,date_pret,date_echeance)
+    VALUES (a2,copie,DATE '2025-12-31',DATE '2026-01-15');
+    ASSERT (SELECT count(*)=2 FROM fn_recommandations_lecteur());
+    ASSERT (SELECT nb_prets=1 FROM fn_top_mensuel(DATE '2025-12-01') WHERE notice_id=livre);
+    ASSERT NOT EXISTS (SELECT 1 FROM fn_top_mensuel(DATE '2026-01-01'));
+    PERFORM set_config('app.acteur_id',u1::text,true);
+    ASSERT (SELECT count(*)=1 FROM fn_mes_favoris());
+    PERFORM fn_definir_favori(livre,false);
+    PERFORM fn_personnaliser_carnet(true);
+    INSERT INTO reservation(adherent_id,notice_id) VALUES (a1,livre);
+    ASSERT (SELECT count(*)=2 FROM fn_recommandations_lecteur());
+    UPDATE reservation SET statut='ANNULEE' WHERE adherent_id=a1;
+    ASSERT NOT EXISTS (SELECT 1 FROM fn_recommandations_lecteur());
+    UPDATE utilisateur SET role='ADMIN' WHERE id=u1;
+    BEGIN
+        PERFORM fn_definir_favori(livre,true);
+        ASSERT false, 'Accès au carnet sans rôle lecteur';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    UPDATE utilisateur SET role='LECTEUR', statut='VERROUILLE' WHERE id=u1;
+    BEGIN
+        PERFORM fn_mes_favoris();
+        ASSERT false, 'Compte verrouillé';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+END $$;
+ROLLBACK;
+
+-- F-STA-02. Onze titres, deux copies du même titre, une seule place au classement.
+BEGIN;
+SET LOCAL plpgsql.check_asserts = on;
+DO $$
+DECLARE
+    lecteur uuid;
+    titre_test uuid;
+    copie_test uuid;
+BEGIN
+    INSERT INTO adherent(numero_carte,nom,prenom,type,email,date_validite)
+    VALUES ('TOP','Test','Top','ETUDIANT','top@example.invalid',current_date+90)
+    RETURNING id INTO lecteur;
+    FOR i IN 1..12 LOOP
+        IF i <= 11 THEN
+            INSERT INTO notice(titre) VALUES ('Test ' || lpad(i::text,2,'0')) RETURNING id INTO titre_test;
+        END IF;
+        INSERT INTO exemplaire(code_exemplaire,notice_id) VALUES ('TOP-' || i,titre_test)
+        RETURNING id INTO copie_test;
+        INSERT INTO pret(adherent_id,exemplaire_id,date_pret,date_echeance)
+        VALUES (lecteur,copie_test,DATE '2024-02-29',DATE '2024-03-15');
+        UPDATE pret SET statut='TERMINE',date_retour=DATE '2024-03-01'
+        WHERE exemplaire_id=copie_test;
+    END LOOP;
+    ASSERT (SELECT count(*)=10 FROM fn_top_mensuel(DATE '2024-02-01'));
+    ASSERT (SELECT notice_id=titre_test AND nb_prets=2 FROM fn_top_mensuel(DATE '2024-02-15') LIMIT 1);
+    ASSERT NOT EXISTS (SELECT 1 FROM fn_top_mensuel(DATE '2024-02-29') WHERE titre='Test 10');
+    ASSERT NOT EXISTS (SELECT 1 FROM fn_top_mensuel(DATE '2024-03-01'));
+END $$;
+ROLLBACK;

@@ -127,13 +127,14 @@ exemplaire disponible, puis absence de prêt déjà ouvert sur cet exemplaire.
 | `F-LEC-06` | Rechercher dans le catalogue sans se connecter. | MUST |
 | `F-LEC-07` | Réinitialiser son mot de passe via un lien à usage unique et à durée limitée. | MUST |
 | `F-LEC-08` | Consulter un carnet de lecture et des suggestions. | SHOULD |
+| `F-LEC-09` | Ajouter ou retirer un livre avec le cœur de sa couverture et retrouver ses favoris privés sans devoir emprunter ni réserver. | SHOULD |
 
 ### Statistiques — `F-STA`
 
 | ID | Capacité prévue | Priorité |
 | :--- | :--- | :--- |
 | `F-STA-01` | Consulter les indicateurs clés de la bibliothèque. | MUST |
-| `F-STA-02` | Classer les titres les plus empruntés par période. | MUST |
+| `F-STA-02` | Classer les titres les plus empruntés par période et afficher le top 10 du mois. | MUST |
 | `F-STA-03` | Comparer les emprunts selon le type d'adhérent et le genre. | MUST |
 | `F-STA-04` | Suivre les prêts par jour, semaine ou mois et comparer avec l'année précédente. | MUST |
 | `F-STA-05` | Choisir une période prédéfinie ou personnalisée. | MUST |
@@ -183,16 +184,16 @@ l'encodage du fichier et produire un rapport des lignes acceptées ou rejetées.
 | `F-INN-07` | Continuer certains prêts et retours hors ligne puis les synchroniser. | COULD |
 | `F-INN-08` | Visualiser les heures et jours d'affluence. | SHOULD |
 | `F-INN-09` | Rechercher dans le catalogue en langage naturel. | COULD |
-| `F-INN-10` | Proposer au lecteur un carnet de lecture et des suggestions. | SHOULD |
+| `F-INN-10` | Avec son accord, suggérer au lecteur des livres du même auteur ou genre que ses favoris, emprunts et réservations non annulées. | SHOULD |
 | `F-INN-11` | Regrouper les notifications dans un e-mail hebdomadaire. | SHOULD |
 | `F-INN-12` | Repérer des retards ou pertes récurrents. | COULD |
 
 ## Ce que la base de données apporte
 
-Le [MCD Merise](MCD_UCT_Merise.svg) décrit **14 entités et 19 associations**. Les associations Signer et Classer deviennent des tables de liaison dans le MLD. Ses **16 tables** se répartissent en trois familles.
+Le [MCD Merise](MCD_UCT_Merise.svg) décrit **14 entités et 20 associations**. Les associations Signer, Classer et Aimer deviennent des tables de liaison dans le MLD. Ses **17 tables** se répartissent en trois familles.
 
 - **Catalogue :** `notice`, `exemplaire`, `auteur`, `notice_auteur`, `genre`, `notice_genre`.
-- **Usagers et opérations :** `utilisateur`, `adherent`, `pret`, `reservation`, `sanction`,
+- **Usagers et opérations :** `utilisateur`, `adherent`, `favori`, `pret`, `reservation`, `sanction`,
   `notification`.
 - **Pilotage :** `parametre`, `journal_audit`, `jour_fermeture`,
   `suggestion_acquisition`.

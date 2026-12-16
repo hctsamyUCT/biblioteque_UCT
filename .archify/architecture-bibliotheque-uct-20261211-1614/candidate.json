@@ -142,7 +142,7 @@
       "id": "postgres",
       "type": "database",
       "label": "PostgreSQL 16",
-      "sublabel": "PostgreSQL 16 · 16 tables",
+      "sublabel": "PostgreSQL 16 · 17 tables",
       "explanation": "Le schéma SQL du projet est présent. La disponibilité se calcule depuis les prêts actifs; une notice et ses exemplaires restent des objets distincts.",
       "sources": [
         {

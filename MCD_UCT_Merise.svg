@@ -2,7 +2,7 @@
 <polyline points="60,1855 213,1855" stroke="#126862" stroke-linejoin="round" fill="none" stroke-width="2"/>
 <text x="60" y="82" text-anchor="start" font-size="58" font-weight="700" fill="#162f3d" >Bibliothèque UCT</text>
 <text x="620" y="82" text-anchor="start" font-size="51" font-weight="400" fill="#162f3d" >Modèle conceptuel des données</text>
-<text x="3590" y="76" text-anchor="end" font-size="28" font-weight="700" fill="#126862" >MERISE     /     14 ENTITÉS     •     19 ASSOCIATIONS</text>
+<text x="3590" y="76" text-anchor="end" font-size="28" font-weight="700" fill="#126862" >MERISE     /     14 ENTITÉS     •     20 ASSOCIATIONS</text>
 <polyline points="60,127 3590,127" stroke="#bdcecc" stroke-linejoin="round" fill="none" stroke-width="2"/>
 <g><rect x="60" y="253" width="320" height="185" rx="7" fill="#fff9d9" stroke="#79662c" stroke-width="2.5"/><path d="M61.5 313v-54q0-5 5-5h307q5 0 5 5v54Z" fill="#f9d775"/>
 <polyline points="60,313 380,313" stroke="#90762f" stroke-linejoin="round" fill="none" stroke-width="2"/>
@@ -67,20 +67,21 @@
 <text x="2041" y="454" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Statut</text>
 <text x="2041" y="489" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Notes</text>
 </g>
-<g><rect x="2018" y="702" width="344" height="430" rx="7" fill="#fff9d9" stroke="#79662c" stroke-width="2.5"/><path d="M2019.5 762v-54q0-5 5-5h331q5 0 5 5v54Z" fill="#f9d775"/>
-<polyline points="2018,762 2362,762" stroke="#90762f" stroke-linejoin="round" fill="none" stroke-width="2"/>
-<text x="2190" y="742" text-anchor="middle" font-size="26" font-weight="700" fill="#162f3d" >ADHÉRENT</text>
-<text x="2041" y="798" text-anchor="start" font-size="26" font-weight="700" fill="#162f3d" >Numéro de carte</text>
-<polyline points="2041,803 2250,803" stroke="#162f3d" stroke-linejoin="round" fill="none" stroke-width="2"/>
-<text x="2041" y="833" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Nom</text>
-<text x="2041" y="868" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Prénom</text>
-<text x="2041" y="903" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Type de lecteur</text>
-<text x="2041" y="938" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Courriel</text>
-<text x="2041" y="973" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Téléphone</text>
-<text x="2041" y="1008" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Filière</text>
-<text x="2041" y="1043" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Date d’inscription</text>
-<text x="2041" y="1078" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Fin de validité</text>
-<text x="2041" y="1113" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Statut</text>
+<g><rect x="2018" y="685" width="344" height="465" rx="7" fill="#fff9d9" stroke="#79662c" stroke-width="2.5"/><path d="M2019.5 745v-54q0-5 5-5h331q5 0 5 5v54Z" fill="#f9d775"/>
+<polyline points="2018,745 2362,745" stroke="#90762f" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="2190" y="725" text-anchor="middle" font-size="26" font-weight="700" fill="#162f3d" >ADHÉRENT</text>
+<text x="2041" y="781" text-anchor="start" font-size="26" font-weight="700" fill="#162f3d" >Numéro de carte</text>
+<polyline points="2041,786 2250,786" stroke="#162f3d" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="2041" y="816" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Nom</text>
+<text x="2041" y="851" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Prénom</text>
+<text x="2041" y="886" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Type de lecteur</text>
+<text x="2041" y="921" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Courriel</text>
+<text x="2041" y="956" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Téléphone</text>
+<text x="2041" y="991" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Filière</text>
+<text x="2041" y="1026" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Date d’inscription</text>
+<text x="2041" y="1061" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Fin de validité</text>
+<text x="2041" y="1096" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Statut</text>
+<text x="2041" y="1131" text-anchor="start" font-size="26" font-weight="400" fill="#162f3d" >Date de consentement</text>
 </g>
 <g><rect x="2638" y="463" width="344" height="255" rx="7" fill="#fff9d9" stroke="#79662c" stroke-width="2.5"/><path d="M2639.5 523v-54q0-5 5-5h331q5 0 5 5v54Z" fill="#f9d775"/>
 <polyline points="2638,523 2982,523" stroke="#90762f" stroke-linejoin="round" fill="none" stroke-width="2"/>
@@ -193,9 +194,9 @@
 <polyline points="2018,890 1702,890" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
 <ellipse cx="1860" cy="890" rx="81.2" ry="35" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
 <text x="1860" y="899" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Demander</text>
-<text x="2229" y="684" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
+<text x="2229" y="667" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
 <text x="2229" y="543" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >1,1</text>
-<polyline points="2190,702 2190,508" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
+<polyline points="2190,685 2190,508" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
 <ellipse cx="2190" cy="600" rx="88.60000000000001" ry="35" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
 <text x="2190" y="609" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Emprunter</text>
 <text x="2399" y="431" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
@@ -223,9 +224,9 @@
 <polyline points="3230,921 2362,921" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
 <ellipse cx="2810" cy="921" rx="81.2" ry="35" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
 <text x="2810" y="930" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Associer</text>
-<text x="2229" y="1167" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
+<text x="2229" y="1185" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
 <text x="2229" y="1317" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >1,1</text>
-<polyline points="2190,1132 2190,1335" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
+<polyline points="2190,1150 2190,1335" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
 <ellipse cx="2190" cy="1230" rx="81.2" ry="35" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
 <text x="2190" y="1239" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Recevoir</text>
 <text x="3193" y="962" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
@@ -248,6 +249,14 @@
 <polyline points="3260,1003 3260,1070 3085,1070 3085,1695 870,1695 870,1368" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
 <ellipse cx="1530" cy="1695" rx="79" ry="35" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
 <text x="1530" y="1704" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Traiter</text>
+<text x="1024" y="824" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
+<text x="1981" y="1056" text-anchor="middle" font-size="24" font-weight="700" fill="#284656" >0,N</text>
+<polyline points="985,789 985,970 1150,970 1150,1140 1840,1140 1840,1070 2018,1070" stroke="#516775" stroke-linejoin="round" fill="none" stroke-width="3"/>
+<ellipse cx="1530" cy="1140" rx="162" ry="79" fill="#b9efe7" stroke="#177d76" stroke-width="2.7"/>
+<text x="1530" y="1105" text-anchor="middle" font-size="25" font-weight="700" fill="#074c49" >Aimer</text>
+<polyline points="1378,1121 1682,1121" stroke="#419a93" stroke-linejoin="round" fill="none" stroke-width="2"/>
+<text x="1530" y="1152" text-anchor="middle" font-size="23" font-weight="400" fill="#162f3d" >Date d’ajout</text>
+<text x="1530" y="1183" text-anchor="middle" font-size="23" font-weight="400" fill="#162f3d" >Date de retrait</text>
 <polyline points="60,1772 3590,1772" stroke="#bdcecc" stroke-linejoin="round" fill="none" stroke-width="2"/>
 <text x="60" y="1849" text-anchor="start" font-size="30" font-weight="700" fill="#126862" >Identifiant</text>
 <text x="270" y="1849" text-anchor="start" font-size="28" font-weight="400" fill="#162f3d" >attribut souligné</text>

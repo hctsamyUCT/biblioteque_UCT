@@ -1,6 +1,6 @@
 # Bibliothèque UCT · Schémas de la base par parcours
 
-**Pour présenter une action au professeur, ouvre la fiche correspondante.** Elle montre qui déclenche l’action, les tables et colonnes que le système lit, puis les lignes qu’il crée ou modifie. Les exemples reprennent Lina et les mêmes codes que le [guide des 16 tables](GUIDE_BASE_DE_DONNEES.md). Le [MCD général](MCD.md#3-diagramme-global) montre les associations entre les entités. Les schémas ci-dessous servent à suivre ce qui se passe dans le temps.
+**Pour présenter une action au professeur, ouvre la fiche correspondante.** Elle montre qui déclenche l’action, les tables et colonnes que le système lit, puis les lignes qu’il crée ou modifie. Les exemples reprennent Lina et les mêmes codes que le [guide des 17 tables](GUIDE_BASE_DE_DONNEES.md). Le [MCD général](MCD.md#3-diagramme-global) montre les associations entre les entités. Les schémas ci-dessous servent à suivre ce qui se passe dans le temps.
 
 | Si on te demande… | Ouvre ce schéma |
 |---|---|
@@ -14,6 +14,7 @@
 | Où retrouver les changements de règle, d’adhésion ou de calendrier ? | [08. Réglages adhésion et audit](#08-réglages-adhésion-et-audit) |
 | Pourquoi une commande ne crée-t-elle pas tout de suite une copie ? | [09. Suggestion d’achat et réception](#09-suggestion-dachat-et-réception) |
 | Quelles tables produisent les chiffres du graphique ? | [10. Statistiques et graphiques](#10-statistiques-et-graphiques) |
+| Comment fonctionne le cœur sur une couverture ? | [11. Favoris et suggestions](#11-favoris-et-suggestions) |
 
 **Comment lire les fiches.** **Lire** signifie chercher une valeur existante. **Créer** ajoute une ligne. **Modifier** complète une ligne déjà enregistrée. Une flèche indique l’ordre ou le lien suivi. `A17`, `P81` ou `E03` sont des raccourcis pour les identifiants internes. `EX-0003` est le code lisible sur une copie. Les colonnes indiquées sont celles utiles au parcours. Les champs techniques communs, comme les dates internes de création ou de modification, sont détaillés dans le [guide des tables](GUIDE_BASE_DE_DONNEES.md).
 
@@ -39,7 +40,7 @@ flowchart LR
 | `utilisateur` | `id`, `email`, `role`, `statut`, `mot_de_passe_hash` | **Créer** le compte lecteur et **modifier** l’accès à l’activation dans le parcours prévu. Le mot de passe est stocké sous une forme protégée après son choix. |
 | `journal_audit` | `acteur_id`, `action`, `entite`, `entite_id`, `valeur_apres` | **Créer** automatiquement une trace quand la ligne `adherent` est créée. Le serveur doit transmettre le compte du personnel pour remplir `acteur_id`. |
 
-**SQL actuel et application prévue.** Le lien `adherent.utilisateur_id` existe et peut être vide. Le numéro de bibliothèque est unique mais sa génération relève du serveur. L’inscription avec création des deux lignes ensemble et l’envoi après validation de l’enregistrement restent à intégrer. Le script ne contient ni table de lien d’activation ni type d’e-mail distinct pour l’activation, même si `BIENVENUE` existe. Il impose aujourd’hui une valeur dans `mot_de_passe_hash` et ne définit pas la création d’un compte en attente. L’import de la scolarité devra signaler les dossiers créés, ignorés et rejetés. [F-ADH-01, F-ADH-09](CAHIER_DES_CHARGES.md#L292) · [F-INT-04](CAHIER_DES_CHARGES.md#L454) · [Tables des comptes et adhérents](database/schema.sql#L139)
+**SQL actuel et application prévue.** Le lien `adherent.utilisateur_id` existe et peut être vide. Le numéro de bibliothèque est unique mais sa génération relève du serveur. L’inscription avec création des deux lignes ensemble et l’envoi après validation de l’enregistrement restent à intégrer. Le script ne contient ni table de lien d’activation ni type d’e-mail distinct pour l’activation, même si `BIENVENUE` existe. Il impose aujourd’hui une valeur dans `mot_de_passe_hash` et ne définit pas la création d’un compte en attente. L’import de la scolarité devra signaler les dossiers créés, ignorés et rejetés. [F-ADH-01, F-ADH-09](CAHIER_DES_CHARGES.md#L292) · [F-INT-04](CAHIER_DES_CHARGES.md#L461) · [Tables des comptes et adhérents](database/schema.sql#L139)
 
 **À dire à l’oral.** « Le dossier sert à emprunter. Le compte sert à se connecter. On rattache les deux pour que Lina retrouve les prêts enregistrés au comptoir. »
 
@@ -63,7 +64,7 @@ flowchart LR
 | `auteur` et `notice_auteur` | `auteur.id`, `auteur.nom`, `auteur.prenom`, `notice_auteur.notice_id`, `notice_auteur.auteur_id`, `notice_auteur.ordre` | **Lire ou créer** la fiche auteur, puis **créer** son lien vers la notice. |
 | `genre` et `notice_genre` | `genre.id`, `genre.libelle`, `notice_genre.notice_id`, `notice_genre.genre_id` | **Lire** les genres choisis, puis **créer** une association par choix. |
 
-**SQL actuel et application prévue.** Les liens et l’unicité existent, tout comme la préparation du champ de recherche. Les écrans, la simulation d’import, la recherche par ISBN et les filtres restent à intégrer. Une recherche de catalogue peut suivre `notice_auteur` et `notice_genre` et calculer la disponibilité à partir des copies, des prêts et des réservations. Un prêt ne décrémente aucun compteur de stock. [F-CAT-01 à F-CAT-05](CAHIER_DES_CHARGES.md#L280) · [F-INT-01 et F-INT-02](CAHIER_DES_CHARGES.md#L451) · [Recherche calculée](database/schema.sql#L1482)
+**SQL actuel et application prévue.** Les liens et l’unicité existent, tout comme la préparation du champ de recherche. Les écrans, la simulation d’import, la recherche par ISBN et les filtres restent à intégrer. Une recherche de catalogue peut suivre `notice_auteur` et `notice_genre` et calculer la disponibilité à partir des copies, des prêts et des réservations. Un prêt ne décrémente aucun compteur de stock. [F-CAT-01 à F-CAT-05](CAHIER_DES_CHARGES.md#L280) · [F-INT-01 et F-INT-02](CAHIER_DES_CHARGES.md#L458) · [Recherche calculée](database/schema.sql#L1496)
 
 **À dire à l’oral.** « Une notice décrit l’édition. Chaque ligne d’exemplaire décrit un livre que je peux scanner. Les deux tables de liens permettent plusieurs auteurs ou genres sans dupliquer les noms. »
 
@@ -90,7 +91,7 @@ flowchart LR
 | `journal_audit` | `action`, `entite`, `entite_id`, `acteur_id`, `valeur_apres` | **Créer** la trace `CREATION` du prêt. |
 | `utilisateur`, `adherent`, `pret`, `exemplaire`, `notice` | `utilisateur.id`, `adherent.utilisateur_id`, `pret.adherent_id`, `pret.exemplaire_id`, `exemplaire.notice_id`, `notice.titre` | **Lire** le titre et le prêt pour *Mes emprunts*. Le serveur doit partir du compte authentifié et refuser l’accès au dossier d’un autre lecteur. |
 
-**SQL actuel et application prévue.** Les contrôles et les déclencheurs du prêt existent. Le script calcule l’échéance si elle n’est pas fournie. Lorsque la copie retirée est liée à une réservation active du lecteur pour cette notice, le script sait aussi passer cette demande à `RETIREE`. [F-CIR-01 à F-CIR-03](CAHIER_DES_CHARGES.md#L325) · [Contrôles SQL](database/schema.sql#L739) · [Effets après création](database/schema.sql#L858)
+**SQL actuel et application prévue.** Les contrôles et les déclencheurs du prêt existent. Le script calcule l’échéance si elle n’est pas fournie. Lorsque la copie retirée est liée à une réservation active du lecteur pour cette notice, le script sait aussi passer cette demande à `RETIREE`. [F-CIR-01 à F-CIR-03](CAHIER_DES_CHARGES.md#L325) · [Contrôles SQL](database/schema.sql#L753) · [Effets après création](database/schema.sql#L872)
 
 **À dire à l’oral.** « Ouvrir le dossier dit qui emprunte. Scanner le code dit quelle copie sort. C’est la ligne de prêt qui garde le lien entre les deux. »
 
@@ -114,7 +115,7 @@ flowchart LR
 | `parametre` et `jour_fermeture` | `parametre.cle`, `parametre.valeur`, `jour_fermeture.jour` | **Lire** le plafond et la durée de prolongation ainsi que le calendrier. |
 | `journal_audit` | `entite_id`, `action`, `valeur_avant`, `valeur_apres` | **Créer** une trace de la modification du prêt. |
 
-**SQL actuel et application prévue.** `fn_prolonger_pret` applique les contrôles. Le serveur doit encore autoriser la demande du bon lecteur ou du personnel. Le script compte les jours ouverts, ce qui peut donner un résultat différent d’un calcul en jours calendaires suivi d’un report. [F-CIR-05, RM-07 et RM-12](CAHIER_DES_CHARGES.md#L329) · [Fonction de prolongation](database/schema.sql#L983)
+**SQL actuel et application prévue.** `fn_prolonger_pret` applique les contrôles. Le serveur doit encore autoriser la demande du bon lecteur ou du personnel. Le script compte les jours ouverts, ce qui peut donner un résultat différent d’un calcul en jours calendaires suivi d’un report. [F-CIR-05, RM-07 et RM-12](CAHIER_DES_CHARGES.md#L329) · [Fonction de prolongation](database/schema.sql#L997)
 
 ## 05. Réserver et retirer une copie
 
@@ -139,7 +140,7 @@ flowchart TD
 | `parametre` | `cle`, `valeur` | **Lire** le quota de réservations et le délai de retrait, initialement 48 h. |
 | `notification` | `adherent_id`, `contenu`, `type`, `canal`, `statut_envoi` | **Créer** un message `RESERVATION_DISPONIBLE` à l’attribution. |
 
-**SQL actuel et application prévue.** Le SQL vérifie le dossier et protège contre une deuxième réservation active du même lecteur sur la même édition. La base refuse aussi un titre disponible ou une copie d’une autre notice. L’expiration et l’annulation relancent la file. Le serveur doit encore programmer le passage horaire, autoriser les annulations et servir la file à la réception de nouvelles copies. La position dans la file se calcule, elle n’est pas rangée dans une colonne. [F-RES-01 à F-RES-05](CAHIER_DES_CHARGES.md#L349) · [Attribution et expiration](database/schema.sql#L1113)
+**SQL actuel et application prévue.** Le SQL vérifie le dossier et protège contre une deuxième réservation active du même lecteur sur la même édition. La base refuse aussi un titre disponible ou une copie d’une autre notice. L’expiration et l’annulation relancent la file. Le serveur doit encore programmer le passage horaire, autoriser les annulations et servir la file à la réception de nouvelles copies. La position dans la file se calcule, elle n’est pas rangée dans une colonne. [F-RES-01 à F-RES-05](CAHIER_DES_CHARGES.md#L349) · [Attribution et expiration](database/schema.sql#L1127)
 
 ## 06. Retour retard et perte
 
@@ -164,7 +165,7 @@ flowchart LR
 | `reservation` et `notification` | `reservation.notice_id`, `reservation.statut`, `reservation.exemplaire_id`, `reservation.date_expiration`, `notification.adherent_id`, `notification.contenu`, `notification.type` | **Modifier** la réservation choisie si une copie est attribuée. **Créer** les messages nécessaires, comme `SANCTION_RETARD`, `DOCUMENT_PERDU` ou `RESERVATION_DISPONIBLE` selon le cas. |
 | `journal_audit` | `entite`, `entite_id`, `action`, `acteur_id`, `valeur_avant`, `valeur_apres` | **Créer** des traces pour les changements suivis, par exemple la modification du prêt et la création de la sanction. |
 
-**SQL actuel et application prévue.** Le retour au comptoir et les effets SQL existent. L’écran de déclaration de perte et le traitement métier de la sanction pour perte restent à intégrer. Le retard pendant le prêt est calculé à partir de l’échéance. Le système peut déjà bloquer un autre emprunt selon le réglage, avant même que le retour crée une sanction. [F-CIR-04, F-CIR-06 et F-CIR-09](CAHIER_DES_CHARGES.md#L328) · [Clôture du prêt](database/schema.sql#L914) · [Barème appliqué](database/schema.sql#L1187)
+**SQL actuel et application prévue.** Le retour au comptoir et les effets SQL existent. L’écran de déclaration de perte et le traitement métier de la sanction pour perte restent à intégrer. Le retard pendant le prêt est calculé à partir de l’échéance. Le système peut déjà bloquer un autre emprunt selon le réglage, avant même que le retour crée une sanction. [F-CIR-04, F-CIR-06 et F-CIR-09](CAHIER_DES_CHARGES.md#L328) · [Clôture du prêt](database/schema.sql#L928) · [Barème appliqué](database/schema.sql#L1201)
 
 ## 07. Notifications et e-mails
 
@@ -186,7 +187,7 @@ flowchart LR
 | `notification` | `id`, `adherent_id`, `empreinte`, `type`, `canal`, `contenu`, `statut_envoi`, `date_envoi`, `jour_envoi` | **Créer** la ligne du message et **modifier** ensuite son état. `date_envoi` désigne actuellement la mise en file. La combinaison de `jour_envoi`, `empreinte` et `type` évite deux alertes du même type pour le même prêt et le même jour. |
 | `adherent` | `id`, `email` | **Lire** l’adresse réelle du destinataire à partir du dossier lié au message. |
 
-**SQL actuel et application prévue.** Le script prépare déjà plusieurs messages, dont les alertes et relances de prêt si leur fonction est lancée, la disponibilité d’une réservation, la sanction de retard et la perte. Les déclencheurs du rappel de retrait, des deux alertes d’adhésion et du message de bienvenue restent à mettre en œuvre. Le service Node.js doit communiquer avec le serveur de messagerie SMTP. `ENVOYE` indiquera une remise acceptée par la messagerie. Un message `IN_APP` passe par le portail. [Les douze types et le trajet de l’e-mail](NOTIFICATIONS_ET_GRAPHIQUES.md) · [Préparation des alertes](database/schema.sql#L1258)
+**SQL actuel et application prévue.** Le script prépare déjà plusieurs messages, dont les alertes et relances de prêt si leur fonction est lancée, la disponibilité d’une réservation, la sanction de retard et la perte. Les déclencheurs du rappel de retrait, des deux alertes d’adhésion et du message de bienvenue restent à mettre en œuvre. Le service Node.js doit communiquer avec le serveur de messagerie SMTP. `ENVOYE` indiquera une remise acceptée par la messagerie. Un message `IN_APP` passe par le portail. [Les douze types et le trajet de l’e-mail](NOTIFICATIONS_ET_GRAPHIQUES.md) · [Préparation des alertes](database/schema.sql#L1272)
 
 ## 08. Réglages adhésion et audit
 
@@ -213,7 +214,7 @@ flowchart TD
 | `adherent` | `id`, `date_validite`, `statut`, `utilisateur_id` | **Modifier** la date de validité lors d’un renouvellement, ou le statut lors d’une désactivation. La personne conserve son identifiant, son compte lié et son historique. |
 | `journal_audit` | `acteur_id`, `action`, `entite`, `entite_id`, `valeur_avant`, `valeur_apres`, `horodatage` | **Créer** une trace pour les écritures suivies, dont `parametre` et `adherent`. Pour `parametre`, `entite_id` reste vide, car la clé est un texte visible dans les valeurs avant et après. |
 
-**SQL actuel et application prévue.** L’audit s’exécute dans la même transaction que l’écriture. Il suit sept tables, `adherent`, `notice`, `exemplaire`, `pret`, `sanction`, `parametre` et `jour_fermeture`. La fonction ne renseigne pas `ip` et recopie les lignes entières. Les droits, les écrans et le filtrage des données sensibles restent à intégrer. La désactivation d’un dossier bloque les nouveaux prêts et réservations. Le cahier prévoit une politique de conservation avant mise en production. [F-ADM-03, F-ADM-04, F-ADM-07](CAHIER_DES_CHARGES.md#L436) · [F-ADH-05 et F-ADH-06](CAHIER_DES_CHARGES.md#L304) · [RM-17](CAHIER_DES_CHARGES.md#L484) · [Déclencheurs d’audit](database/schema.sql#L1583)
+**SQL actuel et application prévue.** L’audit s’exécute dans la même transaction que l’écriture. Il suit sept tables, `adherent`, `notice`, `exemplaire`, `pret`, `sanction`, `parametre` et `jour_fermeture`. La fonction ne renseigne pas `ip` et recopie les lignes entières. Les droits, les écrans et le filtrage des données sensibles restent à intégrer. La désactivation d’un dossier bloque les nouveaux prêts et réservations. Le cahier prévoit une politique de conservation avant mise en production. [F-ADM-03, F-ADM-04, F-ADM-07](CAHIER_DES_CHARGES.md#L443) · [F-ADH-05 et F-ADH-06](CAHIER_DES_CHARGES.md#L304) · [RM-17](CAHIER_DES_CHARGES.md#L491) · [Déclencheurs d’audit](database/schema.sql#L1597)
 
 ## 09. Suggestion d’achat et réception
 
@@ -235,7 +236,7 @@ flowchart LR
 | `suggestion_acquisition` | `id`, `notice_id`, `motif`, `nb_reservations`, `statut`, `traite_par`, `traite_le`, `cree_le` | **Lire** si une proposition existe déjà. **Créer** la suggestion si la condition passe. Dans l’application prévue, **modifier** l’état à l’examen et à la commande. |
 | `utilisateur`, `notice` et `exemplaire` | `utilisateur.id`, `utilisateur.role`, `notice.id`, `exemplaire.notice_id`, `exemplaire.code_exemplaire`, `exemplaire.statut`, `exemplaire.date_acquisition` | **Lire** le compte habilité et l’édition de destination. **Créer** la copie uniquement à la réception. |
 
-**SQL actuel et application prévue.** `fn_generer_suggestions` sait produire la suggestion et écarte les notices avec une proposition `NOUVELLE`, `VALIDEE` ou `COMMANDEE`. Le lancement nocturne, le rôle exact autorisé à valider l’achat et l’interface de commande restent à intégrer. La suggestion ne contient pas de lien vers l’exemplaire reçu. À la réception, l’application doit aussi savoir réexaminer la réservation du premier lecteur en attente. [F-INN-03](CAHIER_DES_CHARGES.md#L550) · [Détection SQL](database/schema.sql#L1346) · [Tâche prévue](database/schema.sql#L1932)
+**SQL actuel et application prévue.** `fn_generer_suggestions` sait produire la suggestion et écarte les notices avec une proposition `NOUVELLE`, `VALIDEE` ou `COMMANDEE`. Le lancement nocturne, le rôle exact autorisé à valider l’achat et l’interface de commande restent à intégrer. La suggestion ne contient pas de lien vers l’exemplaire reçu. À la réception, l’application doit aussi savoir réexaminer la réservation du premier lecteur en attente. [F-INN-03](CAHIER_DES_CHARGES.md#L557) · [Détection SQL](database/schema.sql#L1360) · [Tâche prévue](database/schema.sql#L2092)
 
 ## 10. Statistiques et graphiques
 
@@ -257,9 +258,24 @@ flowchart LR
 | `reservation` | `date_demande` | **Lire** les demandes créées à la date calculée. L’attribution d’une copie un autre jour ne change pas la date de demande. |
 | `utilisateur` | `id`, `role`, `statut` | **Lire** le compte qui demande les chiffres, avant de servir la réponse. |
 
-**SQL actuel et application prévue.** La route Express doit appeler `fn_statistiques_periode($1, $2)`. Les 12 puis 18 prêts donnent des cumuls de 12 puis 30. La fonction inclut les dates sans mouvement, compte les retards encore ouverts en fin de journée et les emprunteurs distincts sur douze mois glissants. Le graphique reste à intégrer. [F-STA-01 et F-STA-04 à F-STA-06](CAHIER_DES_CHARGES.md#L417) · [Calcul journalier](database/schema.sql#L1825) · [Graphiques et exemple JSON](NOTIFICATIONS_ET_GRAPHIQUES.md#4-comment-les-quatre-technologies-fabriquent-un-graphique)
+**SQL actuel et application prévue.** La route Express doit appeler `fn_statistiques_periode($1, $2)`. Les 12 puis 18 prêts donnent des cumuls de 12 puis 30. La fonction inclut les dates sans mouvement, compte les retards encore ouverts en fin de journée et les emprunteurs distincts sur douze mois glissants. Le graphique reste à intégrer. [F-STA-01 et F-STA-04 à F-STA-06](CAHIER_DES_CHARGES.md#L424) · [Calcul journalier](database/schema.sql#L1839) · [Graphiques et exemple JSON](NOTIFICATIONS_ET_GRAPHIQUES.md#4-comment-les-quatre-technologies-fabriquent-un-graphique)
 
-## Où présenter chacune des 16 tables
+## 11. Favoris et suggestions
+
+```mermaid
+flowchart LR
+    U["Compte connecté"] --> A["Dossier adhérent"]
+    A --> F["Favori actif"]
+    N["Notice choisie"] --> F
+    F --> C{"Accord du lecteur ?"}
+    H["Prêts et réservations non annulées"] --> C
+    C -->|Oui| S["Autres titres du même auteur ou genre"]
+    C -->|Non| L["Liste privée seule"]
+```
+
+Le cœur écrit dans `favori` uniquement. Le retrait renseigne `retire_le`. Le serveur lit l’accord dans `adherent.personnalisation_le` et vérifie l’identité avant toute opération. Le top 10 regroupe les prêts du mois par notice, indépendamment des cœurs.
+
+## Où présenter chacune des 17 tables
 
 | Table | Schéma à montrer en premier |
 |---|---|
@@ -270,6 +286,7 @@ flowchart LR
 | `notice_auteur` | [02. Catalogue et import](#02-catalogue-et-import) |
 | `genre` | [02. Catalogue et import](#02-catalogue-et-import) |
 | `notice_genre` | [02. Catalogue et import](#02-catalogue-et-import) |
+| `favori` | [11. Favoris et suggestions](#11-favoris-et-suggestions) |
 | `exemplaire` | [02. Catalogue et import](#02-catalogue-et-import) |
 | `pret` | [03. Enregistrer et afficher un prêt](#03-enregistrer-et-afficher-un-prêt) |
 | `reservation` | [05. Réserver et retirer une copie](#05-réserver-et-retirer-une-copie) |

@@ -54,7 +54,7 @@ flowchart TD
 
 **D’où vient le numéro de carte ?** Quand le bibliothécaire clique sur « Enregistrer », le serveur génère le numéro de bibliothèque, par exemple `C-2026-0142`, et l’enregistre dans `adherent.numero_carte`. PostgreSQL garantit que ce numéro appartient à un seul dossier. La carte étudiante sert à vérifier la situation de Lina. Son numéro et le numéro de bibliothèque ont chacun leur usage. Le cahier ne prévoit pas encore de lien permettant de scanner directement la carte étudiante. Au comptoir, le personnel peut retrouver Lina par son nom ou son e-mail. Un éventuel QR code de la bibliothèque contiendrait `C-2026-0142`.
 
-Dès la fin de l’inscription, Lina est **adhérente**. Son dossier est actif pour le comptoir sous réserve des règles de prêt. Son compte de connexion existe déjà et attend son activation. Aucun emprunt n’a encore été enregistré. [Inscription et recherche, F-ADH-01 et F-ADH-02](CAHIER_DES_CHARGES.md#L292) · [Validité de l’adhésion, RM-16](CAHIER_DES_CHARGES.md#L462) · [Tables et unicité du numéro](database/schema.sql#L139)
+Dès la fin de l’inscription, Lina est **adhérente**. Son dossier est actif pour le comptoir sous réserve des règles de prêt. Son compte de connexion existe déjà et attend son activation. Aucun emprunt n’a encore été enregistré. [Inscription et recherche, F-ADH-01 et F-ADH-02](CAHIER_DES_CHARGES.md#L292) · [Validité de l’adhésion, RM-16](CAHIER_DES_CHARGES.md#L469) · [Tables et unicité du numéro](database/schema.sql#L139)
 
 ### 1.2 Le bibliothécaire ouvre le dossier et scanne la copie
 
@@ -90,7 +90,7 @@ Le serveur vérifie que le dossier est actif et valide, que Lina n’est pas sus
 | `date_retour` et `statut` | Date de retour vide. Prêt `EN_COURS`. |
 | `agent_id` | Le compte du bibliothécaire qui enregistre le prêt |
 
-Lina repart avec le livre. **Le bibliothécaire a enregistré le prêt avec son propre compte**, donc Lina peut emprunter même si son accès au portail attend encore son activation. Quand l’application recherche les livres libres, elle voit le prêt en cours de `EX-02`. Elle peut compter `EX-03` comme libre tant que cette copie est prêtable, sans prêt en cours et sans mise de côté pour un lecteur. [Prêt et contrôles, F-CIR-01 à F-CIR-03](CAHIER_DES_CHARGES.md#L311) · [Calcul de la disponibilité et contrôles en base](database/schema.sql#L713)
+Lina repart avec le livre. **Le bibliothécaire a enregistré le prêt avec son propre compte**, donc Lina peut emprunter même si son accès au portail attend encore son activation. Quand l’application recherche les livres libres, elle voit le prêt en cours de `EX-02`. Elle peut compter `EX-03` comme libre tant que cette copie est prêtable, sans prêt en cours et sans mise de côté pour un lecteur. [Prêt et contrôles, F-CIR-01 à F-CIR-03](CAHIER_DES_CHARGES.md#L311) · [Calcul de la disponibilité et contrôles en base](database/schema.sql#L727)
 
 ## 2. Lina active son compte, consulte son prêt et réserve
 
@@ -125,7 +125,7 @@ flowchart TD
     N --> V["Mes emprunts<br/>Les Misérables · à rendre le 21 décembre"]
 ```
 
-Le portail affiche les informations déjà enregistrées par le bibliothécaire. La date vient de `pret`, le titre de `notice`. [Mes emprunts, F-LEC-02](CAHIER_DES_CHARGES.md#L392) · [Lecture des prêts](database/schema.sql#L1719)
+Le portail affiche les informations déjà enregistrées par le bibliothécaire. La date vient de `pret`, le titre de `notice`. [Mes emprunts, F-LEC-02](CAHIER_DES_CHARGES.md#L392) · [Lecture des prêts](database/schema.sql#L1733)
 
 ### 2.3 Lina réserve un autre livre déjà emprunté
 
@@ -140,7 +140,7 @@ flowchart TD
     C -->|Non| F["Le portail affiche le motif du refus"]
 ```
 
-Dans `reservation R31`, l’état est `EN_ATTENTE`. Les champs `exemplaire_id` et `date_expiration` restent vides jusqu’à l’attribution d’une copie. La file sert les demandes dans l’ordre où elles arrivent. Une fois la copie mise de côté, Lina reçoit un message et peut venir la chercher pendant le délai affiché. Quand elle vient la prendre, le personnel enregistre un **nouveau prêt** pour cette copie et marque la réservation comme retirée. [F-RES-01 à F-RES-05, F-LEC-03, RM-10 et RM-11](CAHIER_DES_CHARGES.md) · [Tables de prêt et de réservation](database/schema.sql#L259)
+Dans `reservation R31`, l’état est `EN_ATTENTE`. Les champs `exemplaire_id` et `date_expiration` restent vides jusqu’à l’attribution d’une copie. La file sert les demandes dans l’ordre où elles arrivent. Une fois la copie mise de côté, Lina reçoit un message et peut venir la chercher pendant le délai affiché. Quand elle vient la prendre, le personnel enregistre un **nouveau prêt** pour cette copie et marque la réservation comme retirée. [F-RES-01 à F-RES-05, F-LEC-03, RM-10 et RM-11](CAHIER_DES_CHARGES.md) · [Tables de prêt et de réservation](database/schema.sql#L260)
 
 ## 3. Lina rapporte le livre au comptoir
 
@@ -161,7 +161,7 @@ flowchart TD
 
 La même ligne `P81` passe de `EN_COURS` à `TERMINE` et reste dans l’historique de Lina. Le retour après la date prévue peut créer une sanction selon le barème de la bibliothèque. Avant le retour, le retard se voyait en comparant l’échéance à la date du jour, sans changer l’état du prêt.
 
-La demande de Samir passe à `PRETE`, reçoit le lien vers `EX-02` et une date limite de retrait. Avec le réglage de 48 heures, une copie mise de côté le 22 décembre à 10 h est à retirer avant le 24 à 10 h. Si Samir ne vient pas, la demande expire et la copie peut aller à Aya. [Retour, F-CIR-04 et F-CIR-06](CAHIER_DES_CHARGES.md#L311) · [File, F-RES-02 et F-RES-03](CAHIER_DES_CHARGES.md#L349) · [Retour et attribution en base](database/schema.sql#L914)
+La demande de Samir passe à `PRETE`, reçoit le lien vers `EX-02` et une date limite de retrait. Avec le réglage de 48 heures, une copie mise de côté le 22 décembre à 10 h est à retirer avant le 24 à 10 h. Si Samir ne vient pas, la demande expire et la copie peut aller à Aya. [Retour, F-CIR-04 et F-CIR-06](CAHIER_DES_CHARGES.md#L311) · [File, F-RES-02 et F-RES-03](CAHIER_DES_CHARGES.md#L349) · [Retour et attribution en base](database/schema.sql#L928)
 
 ### Les liens à retenir pour relire l’histoire
 
@@ -203,7 +203,7 @@ Une table regroupe des fiches du même type. Par exemple, chaque ligne de `pret`
 
 ### Une seule adresse e-mail pour Lina
 
-La même adresse sert à **recevoir les messages** de la bibliothèque et à **se connecter** au portail. Lina la donne une seule fois au comptoir. Le serveur inscrit cette même adresse dans son dossier et dans son compte. Si Lina change d’adresse, l’application doit mettre à jour les deux fiches ensemble. Le script actuel contient bien deux champs `email` et chacun a sa propre vérification de doublons. C’est donc à l’application de maintenir la même adresse dans les deux fiches. [Inscription et accès lecteur](CAHIER_DES_CHARGES.md#L292) · [Vérifications d’unicité dans la base](database/schema.sql#L409)
+La même adresse sert à **recevoir les messages** de la bibliothèque et à **se connecter** au portail. Lina la donne une seule fois au comptoir. Le serveur inscrit cette même adresse dans son dossier et dans son compte. Si Lina change d’adresse, l’application doit mettre à jour les deux fiches ensemble. Le script actuel contient bien deux champs `email` et chacun a sa propre vérification de doublons. C’est donc à l’application de maintenir la même adresse dans les deux fiches. [Inscription et accès lecteur](CAHIER_DES_CHARGES.md#L292) · [Vérifications d’unicité dans la base](database/schema.sql#L423)
 
 ### Une notice peut avoir plusieurs genres
 
@@ -216,31 +216,32 @@ Si le bibliothécaire coche **Roman** et **Historique** sur la fiche des *Misér
 | Cote de la fiche du livre | `843 HUG` | « Voici le repère à chercher sur l’étiquette. » Les copies de cette édition partagent la cote. |
 | Localisation d’une copie | Rayon A3, étagère 02 | « Voici où se trouve cette copie. » Si le personnel la déplace, il change son emplacement. La cote reste la même. |
 
-Au comptoir, le bibliothécaire scanne le **code-barres** pour reconnaître la copie exacte. [Catalogue, F-CAT-03 et F-CAT-04](CAHIER_DES_CHARGES.md#L280) · [Fiche et copie dans la base](database/schema.sql#L180)
+Au comptoir, le bibliothécaire scanne le **code-barres** pour reconnaître la copie exacte. [Catalogue, F-CAT-03 et F-CAT-04](CAHIER_DES_CHARGES.md#L280) · [Fiche et copie dans la base](database/schema.sql#L181)
 
 ### Un livre à remettre en état et un prix facultatif
 
-Si la couverture d’`EX-01` se détache, le personnel peut la mettre de côté pour la consolider. Le statut **« À remettre en état »** et le code `A_REMETTRE_EN_ETAT` du cahier et de la base signifient que cette copie ne peut être prêtée ni attribuée à une réservation le temps de l’intervention. La file d’attente de l’édition reste ouverte selon les règles de réservation. [RM-18](CAHIER_DES_CHARGES.md#L485)
+Si la couverture d’`EX-01` se détache, le personnel peut la mettre de côté pour la consolider. Le statut **« À remettre en état »** et le code `A_REMETTRE_EN_ETAT` du cahier et de la base signifient que cette copie ne peut être prêtée ni attribuée à une réservation le temps de l’intervention. La file d’attente de l’édition reste ouverte selon les règles de réservation. [RM-18](CAHIER_DES_CHARGES.md#L492)
 
-Le prix est **facultatif**. Si personne ne connaît le prix de la copie, le champ reste vide (`NULL` dans la base) et le bibliothécaire peut enregistrer la copie. Un champ vide signifie « prix inconnu ». `0` signifie que la valeur renseignée est zéro. [Champ prix de l’exemplaire](database/schema.sql#L238)
+Le prix est **facultatif**. Si personne ne connaît le prix de la copie, le champ reste vide (`NULL` dans la base) et le bibliothécaire peut enregistrer la copie. Un champ vide signifie « prix inconnu ». `0` signifie que la valeur renseignée est zéro. [Champ prix de l’exemplaire](database/schema.sql#L239)
 
 ### Ce que contient la colonne de recherche
 
 Quand le personnel enregistre le titre *Les Misérables*, la base prépare une petite fiche de mots pour la recherche. Elle part du titre, du sous-titre, du résumé et de la cote. Dans `notice.recherche`, ces mots sont enregistrés sous une forme raccourcie, sans accents, avec un repère indiquant leur importance. Par exemple, pour *Les Misérables*, on peut lire l’idée ainsi : **« miserabl », mot du titre, priorité forte**. La colonne a un format prévu pour la recherche (`tsvector` dans PostgreSQL). Personne ne remplit cette colonne au comptoir.
 
-Quand Lina tape « miserables », le catalogue doit préparer sa saisie de la même façon, puis la comparer aux mots déjà préparés pour les fiches. Cela permet de retrouver *Les Misérables*. Le script prépare et indexe déjà la colonne. L’écran de recherche et l’envoi de la recherche à la base font partie de l’application. [Recherche du catalogue, F-CAT-04](CAHIER_DES_CHARGES.md#L283) · [Préparation des mots dans la base](database/schema.sql#L1481)
+Quand Lina tape « miserables », le catalogue doit préparer sa saisie de la même façon, puis la comparer aux mots déjà préparés pour les fiches. Cela permet de retrouver *Les Misérables*. Le script prépare et indexe déjà la colonne. L’écran de recherche et l’envoi de la recherche à la base font partie de l’application. [Recherche du catalogue, F-CAT-04](CAHIER_DES_CHARGES.md#L283) · [Préparation des mots dans la base](database/schema.sql#L1495)
 
 ### Désactiver un dossier et masquer l’identité de l’adhérent
 
 Ici, le **dossier est la fiche de l’adhérent**. Si le personnel désactive celui de Lina aujourd’hui, ses vrais nom et coordonnées restent enregistrés. Son dossier devient `INACTIF` et bloque les nouveaux prêts et réservations. Le prêt déjà en cours reste suivi.
 
-Désactiver le dossier conserve les coordonnées de Lina et son historique. Le personnel habilité peut encore le consulter pour suivre un prêt ou rouvrir l’adhésion. L’établissement fixe les durées de conservation et le traitement des données à leur terme avant l’utilisation de vrais dossiers. [Désactivation, F-ADH-05](CAHIER_DES_CHARGES.md#L304) · [Conservation, RM-17](CAHIER_DES_CHARGES.md#L484)
+Désactiver le dossier conserve les coordonnées de Lina et son historique. Le personnel habilité peut encore le consulter pour suivre un prêt ou rouvrir l’adhésion. L’établissement fixe les durées de conservation et le traitement des données à leur terme avant l’utilisation de vrais dossiers. [Désactivation, F-ADH-05](CAHIER_DES_CHARGES.md#L304) · [Conservation, RM-17](CAHIER_DES_CHARGES.md#L491)
 
 ### Les autres tables en une phrase chacune
 
 | Tables | À quoi elles servent |
 |---|---|
 | `auteur`, `genre`, `notice_auteur` et `notice_genre` | Garder les fiches des auteurs et des genres, puis les relier aux livres du catalogue. |
+| `favori` | Relier le lecteur à ses titres préférés. La paire adhérent–notice évite les doublons. Les dates permettent le retrait puis la réactivation. |
 | `notification` | Préparer et suivre des messages, par exemple quand une réservation est prête. |
 | `sanction` | Mémoriser pourquoi un lecteur est suspendu et pendant quelle période. |
 | `parametre` et `jour_fermeture` | Garder les réglages de la bibliothèque et ses dates de fermeture. |
@@ -273,14 +274,15 @@ Commence par la [question sur les tables de liaison](#pourquoi-notice_genre-et-n
 |---|---|
 | **Pourquoi une seule clé étrangère dans `notice` ne suffit-elle pas ?** | « Une colonne `genre_id` directement dans `notice` ne peut désigner qu’un genre par ligne. Ça marche si chaque livre a un seul genre. Pour deux genres sur une même notice, je crée deux lignes de liaison. Le raisonnement est identique pour les auteurs. » |
 | **Pourquoi `exemplaire`, lui, peut se contenter d’une FK vers `notice` ?** | « Une copie appartient à une seule édition. Je peux donc mettre `notice_id` dans la ligne de la copie. Plusieurs copies réutilisent la même notice. C’est une relation 1 à N, qu’on lit N à 1 si on part des copies. » |
-| **Pourquoi deux tables de liaison et pas une seule ?** | « Associer un auteur et classer un livre sont deux décisions indépendantes. Avec deux auteurs et trois genres, je garde deux liens d’auteur et trois liens de genre. Une table qui met les deux choix sur la même ligne me pousserait à répéter six combinaisons. » |
+| **Pourquoi deux tables de liaison pour les auteurs et genres ?** | « Associer un auteur et classer un livre sont deux décisions indépendantes. Avec deux auteurs et trois genres, je garde deux liens d’auteur et trois liens de genre. Une table qui met les deux choix sur la même ligne me pousserait à répéter six combinaisons. » |
+| **Pourquoi stocker le cœur et calculer les suggestions ?** | « Le cœur est un choix personnel qui peut précéder tout prêt. Les suggestions évoluent avec les favoris, les réservations, les prêts et le catalogue. On les recalcule avec l’accord du lecteur. Le top 10 compte uniquement les prêts du mois. » |
 | **Pourquoi voit-on une seule clé primaire alors que tu dis qu’il y a deux FK ?** | « La clé primaire est la paire des deux colonnes. Par exemple, dans `notice_genre`, `notice_id` et `genre_id` sont chacun une clé étrangère, et leur paire forme une seule clé primaire composée. La base refuse donc deux fois la paire `N42 + G1`, tout en acceptant `N42 + G2` et `N73 + G1`. » |
 | **Pourquoi la FK et la PK ont-elles toutes les deux un rôle ?** | « Les deux FK empêchent de relier une notice, un auteur ou un genre inexistant. La clé primaire composée empêche de répéter le même lien. Ce sont deux vérifications différentes. » |
 | **Pourquoi `ordre` est-il dans `notice_auteur` ?** | « L’ordre dépend du livre. Une personne peut être affichée en premier sur une notice et en second sur une autre. Le champ appartient donc au lien entre l’auteur et cette notice. » |
 | **Pourquoi ne pas mettre les genres dans une case de texte séparés par des virgules ?** | « Une liste de texte obligerait à interpréter les variantes à chaque filtre. Avec des liens, je sélectionne des genres existants. Si je renomme un genre, je change sa fiche et toutes les notices liées affichent le nouveau nom. » |
 | **Comment retrouve-t-on les livres du genre Roman ?** | « Je retrouve d’abord le genre Roman, puis je lis `notice_genre` pour ses lignes et je suis `notice_id` vers les fiches des livres. Le script a un index sur `genre_id` pour cette lecture. » |
 
-[Tables et clés du script](database/schema.sql#L221) · [Index de recherche par auteur et par genre](database/schema.sql#L419) · [F-CAT-01, F-CAT-05 et F-CAT-08](CAHIER_DES_CHARGES.md#L280)
+[Tables et clés du script](database/schema.sql#L222) · [Index de recherche par auteur et par genre](database/schema.sql#L433) · [F-CAT-01, F-CAT-05 et F-CAT-08](CAHIER_DES_CHARGES.md#L280)
 
 ### Comptes, adhérents et accès au portail
 
@@ -352,11 +354,11 @@ Commence par la [question sur les tables de liaison](#pourquoi-notice_genre-et-n
 
 ## 6. Ce qu’on peut affirmer sur le script
 
-**Dans la base aujourd’hui.** La base prévoit déjà un lien entre les tables `adherent` et `utilisateur`. La base impose l’unicité du numéro de bibliothèque et du code d’exemplaire. Elle interdit deux prêts en cours sur une copie et deux réservations actives pour le même dossier et la même notice. Le script sait clôturer un prêt, calculer le retard et préparer un message lorsqu’une copie est attribuée. Un message inscrit dans `notification` attend encore qu’un service l’envoie. [Tables](database/schema.sql#L139) · [Unicité](database/schema.sql#L409) · [Retour et attribution](database/schema.sql#L914)
+**Dans la base aujourd’hui.** La base prévoit déjà un lien entre les tables `adherent` et `utilisateur`. La base impose l’unicité du numéro de bibliothèque et du code d’exemplaire. Elle interdit deux prêts en cours sur une copie et deux réservations actives pour le même dossier et la même notice. Le script sait clôturer un prêt, calculer le retard et préparer un message lorsqu’une copie est attribuée. Un message inscrit dans `notification` attend encore qu’un service l’envoie. [Tables](database/schema.sql#L139) · [Unicité](database/schema.sql#L423) · [Retour et attribution](database/schema.sql#L928)
 
 **Décision pour l’application.** À chaque nouvelle inscription au comptoir, le serveur créera le dossier et le compte lecteur ensemble. Il demandera l’envoi de l’e-mail dès que les deux fiches seront enregistrées. Le lien ouvrira l’accès au compte existant après le choix du mot de passe. Le serveur vérifiera aussi que chaque lecteur connecté accède à son propre dossier. [F-ADH-01, F-LEC-01 à F-LEC-04 et F-RES-01](CAHIER_DES_CHARGES.md)
 
-Le cahier décrit l’inscription et le portail. La création automatique du compte et l’envoi du lien complètent ce parcours dans le scénario de soutenance. Le script permet encore un dossier sans compte lié, et un nouveau compte y est actif par défaut avec un champ de mot de passe obligatoire. Il faudra adapter la création du compte en attente, gérer la validité du lien et brancher le service d’envoi. Le scénario décrit le fonctionnement attendu de l’application. [Dictionnaire du cahier](CAHIER_DES_CHARGES.md#L652) · [Colonnes du script actuel](database/schema.sql#L139)
+Le cahier décrit l’inscription et le portail. La création automatique du compte et l’envoi du lien complètent ce parcours dans le scénario de soutenance. Le script permet encore un dossier sans compte lié, et un nouveau compte y est actif par défaut avec un champ de mot de passe obligatoire. Il faudra adapter la création du compte en attente, gérer la validité du lien et brancher le service d’envoi. Le scénario décrit le fonctionnement attendu de l’application. [Dictionnaire du cahier](CAHIER_DES_CHARGES.md#L659) · [Colonnes du script actuel](database/schema.sql#L139)
 
 ### Précisions si le professeur ouvre le script
 

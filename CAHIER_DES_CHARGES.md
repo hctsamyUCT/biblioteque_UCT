@@ -402,9 +402,16 @@ L'ordre n'est pas cosmétique : **il détermine le message affiché**. Un biblio
 | `F-LEC-05` | Mes préférences | Canaux et fréquences de notification | MUST |
 | `F-LEC-06` | Catalogue ouvert | Recherche sans compte | MUST |
 | `F-LEC-07` | Mot de passe oublié | Lien à durée limitée (30 min, usage unique) | MUST |
-| `F-LEC-08` | Mon carnet | Timeline de lecture et suggestions | SHOULD |
+| `F-LEC-08` | Mon carnet | Historique de lecture et suggestions sur accord du lecteur | SHOULD |
+| `F-LEC-09` | Mes favoris | Ajouter ou retirer une notice avec le cœur de sa couverture et retrouver sa liste privée, paginée, du plus récent au plus ancien | SHOULD |
 
-**Frontière de droits :** le lecteur ne modifie pas son type d'adhérent, son quota ni son numéro de carte — seulement ses coordonnées. Toute autre conception ouvre une fraude au quota.
+**Parcours du lecteur.** Sur chaque couverture du catalogue, dans les suggestions et sur la fiche du livre, un bouton accessible au clavier indique « Ajouter aux favoris » (♡) ou « Retirer des favoris » (♥). Il expose son état avec `aria-pressed`. Sans session, le clic propose la connexion. Après confirmation du serveur, toutes les vues reflètent le même choix. En cas d’échec, conserver l’état précédent et proposer de réessayer. Une notice archivée reste visible dans la liste avec la mention « Indisponible » et peut en être retirée.
+
+**Droits et effets.** L’API vérifie le rôle `LECTEUR` et retrouve le dossier depuis le compte connecté. Le cœur ne bloque aucun exemplaire, ne modifie aucun quota et ne crée aucune réservation. Le lecteur choisit ensuite de réserver selon les règles de circulation ou d’emprunter au comptoir.
+
+**Suggestions.** Sur accord explicite, croiser les favoris actifs, les titres empruntés et les réservations non annulées. Compter une fois chaque titre connu et proposer d’autres notices actives ayant au moins un exemplaire et un auteur ou un genre en commun. Afficher la raison. Le retrait de l’accord désactive les suggestions et conserve la liste. Le top 10 du mois reste consultable par tous, même sans historique. Aucun courriel ne part automatiquement.
+
+**Frontière de droits :** le lecteur ne modifie pas son type d'adhérent, son quota ni son numéro de carte — il gère ses coordonnées, ses favoris et son choix de personnalisation. Toute autre conception ouvre une fraude au quota.
 
 ### 7.7 Statistiques — `F-STA`
 
@@ -415,7 +422,7 @@ Le serveur contrôle les droits et la période. PostgreSQL calcule les indicateu
 | ID | Fonction | Description | Priorité |
 | :--- | :--- | :--- | :-: |
 | `F-STA-01` | KPI de synthèse | Voir les formules au §13 | MUST |
-| `F-STA-02` | Top des titres | Classement des plus empruntés, par période | MUST |
+| `F-STA-02` | Top des titres | Classement par période et top 10 du mois civil, toutes copies d’une notice confondues | MUST |
 | `F-STA-03` | Segmentation | Croisement type d'adhérent × genre | MUST |
 | `F-STA-04` | Séries temporelles | Emprunts par jour / semaine / mois, comparatif N-1 | MUST |
 | `F-STA-05` | Filtres temporels | 7 j, 30 j, année civile, année universitaire, personnalisé | MUST |
@@ -554,7 +561,7 @@ Réponse à la question « en quoi ce site est meilleur qu'un tableur ou qu'un l
 | `F-INN-07` | **Mode comptoir hors ligne** — prêts et retours enregistrés localement, synchronisés ensuite | Le service continue pendant une coupure réseau | Élevé | COULD |
 | `F-INN-08` | **Heatmap d'affluence** — jours et heures de pointe | Planning du personnel fondé sur des faits | Faible | SHOULD |
 | `F-INN-09` | **Assistant « Demande au catalogue »** — question en langage naturel traduite en filtres | Recherche accessible aux non-initiés | Moyen | COULD |
-| `F-INN-10` | **Mon carnet** — timeline de lecture, genres favoris, suggestions | Fidélise le lecteur | Faible | SHOULD |
+| `F-INN-10` | **Mon carnet** — favoris, emprunts et réservations pour suggérer des titres du même auteur ou genre | Fidélise le lecteur | Faible | SHOULD |
 | `F-INN-11` | **Mode Silence** — un seul e-mail hebdomadaire au lieu de cinq | Fin du spam, meilleure délivrabilité | Faible | SHOULD |
 | `F-INN-12` | **Détection d'abus** — retards récurrents, pertes répétées | Protège le fonds documentaire | Faible | COULD |
 
@@ -634,16 +641,16 @@ Le responsable choisit une période. Après contrôle du rôle et des dates, l�
 
 ![MCD Merise de la bibliothèque UCT](MCD_UCT_Merise.svg)
 
-[Image haute définition](MCD_UCT_Merise.png) · [Dossier de soutenance avec MCD et MLD](MCD_MLD_Soutenance_UCT_Complet.docx)
+[Image haute définition](MCD_UCT_Merise.png) · [Dossier de soutenance avec MCD et MLD](MCD_MLD_Biblioteque_Favoris.docx) · [Version PDF](MCD_MLD_Biblioteque_Favoris.pdf)
 
-Le **MCD** présente **14 entités et 19 associations**. Les identifiants propres à chaque entité sont soulignés. Les ovales indiquent les associations et chaque cardinalité se lit du côté de l’entité concernée. L’ordre de signature appartient à l’association **Signer**.
+Le **MCD** présente **14 entités et 20 associations**. Les identifiants propres à chaque entité sont soulignés. Les ovales indiquent les associations et chaque cardinalité se lit du côté de l’entité concernée. L’ordre de signature appartient à l’association **Signer**.
 
-Le **MLD** répartit les **16 tables** en trois familles. Les deux tables de liaison traduisent les associations Signer et Classer.
+Le **MLD** répartit les **17 tables** en trois familles. Les trois tables de liaison traduisent les associations Signer, Classer et Aimer.
 
 | Famille | Tables | Rôle |
 | :--- | :--- | :--- |
 | **Référentiel documentaire** | `notice`, `auteur`, `notice_auteur`, `genre`, `notice_genre`, `exemplaire` | Ce que possède la bibliothèque |
-| **Usagers et circulation** | `utilisateur`, `adherent`, `pret`, `reservation`, `sanction`, `notification` | Ce qui se passe au quotidien |
+| **Usagers et circulation** | `utilisateur`, `adherent`, `favori`, `pret`, `reservation`, `sanction`, `notification` | Ce qui se passe au quotidien |
 | **Pilotage et technique** | `parametre`, `journal_audit`, `jour_fermeture`, `suggestion_acquisition` | Ce qui fait fonctionner et décider |
 
 ### 12.2 Dictionnaire détaillé — les 8 tables essentielles
@@ -663,6 +670,7 @@ Le **MLD** répartit les **16 tables** en trois familles. Les deux tables de lia
 | `date_validite` | `date` | non nul, > `date_inscription` | Déclenche les alertes d'expiration |
 | `statut` | `enum` | `ACTIF` / `SUSPENDU` / `INACTIF` / `EXPIRE` | Droit d'emprunter |
 | `utilisateur_id` | `uuid` | clé étrangère, nullable | Compte de connexion associé |
+| `personnalisation_le` | `timestamptz` | nullable | Date de l’accord pour les suggestions. Vide par défaut et après révocation. |
 
 #### `notice` — l'œuvre
 
@@ -766,7 +774,7 @@ La position affichée (`F-RES-05`) est calculée par classement des réservation
 
 **Contrainte forte :** cette table n'accepte que des `INSERT`. Aucune route de l'API ne la modifie, aucune ne la supprime.
 
-### 12.3 Dictionnaire abrégé — les 8 tables secondaires
+### 12.3 Dictionnaire abrégé — les 9 tables secondaires
 
 | Table | Champs principaux | Rôle |
 | :--- | :--- | :--- |
@@ -774,6 +782,7 @@ La position affichée (`F-RES-05`) est calculée par classement des réservation
 | `notice_auteur` | `notice_id`, `auteur_id`, `ordre` | Association N-N, avec ordre de signature |
 | `genre` | `id`, `libelle`, `cree_le` | Liste commune des genres proposés dans les filtres |
 | `notice_genre` | `notice_id`, `genre_id` | Une ligne par genre choisi pour une notice |
+| `favori` | `adherent_id`, `notice_id`, `ajoute_le`, `retire_le` | Couple unique adhérent–notice. Le retrait date le lien et un nouvel ajout le réactive. |
 | `sanction` | `id`, `adherent_id`, `pret_id`, `motif`, `type`, `date_debut`, `date_fin`, `levee_par` | Suspensions, calculées ou manuelles |
 | `notification` | `id`, `adherent_id`, `empreinte`, `canal`, `type`, `statut_envoi`, `date_envoi`, `jour_envoi`, `contenu` | Destinataire unique. L’empreinte du prêt distingue les rappels du même jour (`RM-19`). |
 | `jour_fermeture` | `jour`, `libelle`, `modifie_par` | Dernier administrateur ayant validé la date, obligatoire (`RM-13`, `F-ADM-07`) |
@@ -785,6 +794,7 @@ La position affichée (`F-RES-05`) est calculée par classement des réservation
 | :--- | :--- | :--- |
 | `notice` — `exemplaire` | 1 → 0..N | Une notice sans exemplaire est possible (notice en préparation) |
 | `notice` — `auteur` | N ↔ N | Un livre peut avoir plusieurs auteurs |
+| `adherent` — `notice` | 0..N ↔ 0..N | Aimer une notice indépendamment des prêts et des réservations (`F-LEC-09`) |
 | `adherent` — `pret` | 1 → 0..N | Un adhérent sans prêt est normal |
 | `exemplaire` — `pret` | 1 → 0..N *historique* | **Au plus 1 prêt actif à la fois** |
 | `adherent` — `reservation` | 1 → 0..N | Max 3 simultanées (`RM-10`) |
@@ -991,7 +1001,7 @@ route  →  controller  →   service   →  repository  →  PostgreSQL
 | `NF-RGPD-01` | **Minimisation** : ne collecter que ce qui sert au service |
 | `NF-RGPD-02` | **Conservation** : durées documentées par finalité, accès limité au personnel habilité et traitement de fin de conservation défini avant mise en production (`RM-17`). [Principe de conservation limitée, CNIL](https://www.cnil.fr/fr/les-durees-de-conservation-des-donnees) |
 | `NF-RGPD-03` | **Accès et rectification** : export des données d'un adhérent par l'admin |
-| `NF-RGPD-04` | **Consentement** : opt-in pour les notifications non transactionnelles |
+| `NF-RGPD-04` | **Consentement** : accord pour les notifications non transactionnelles et accord distinct, facultatif et révocable, pour les suggestions personnalisées |
 | `NF-RGPD-05` | **Registre des traitements** dans la documentation technique |
 
 ### 16.6 Maintenabilité — `NF-MNT`
@@ -1029,7 +1039,7 @@ route  →  controller  →   service   →  repository  →  PostgreSQL
 À faire **dans cet ordre**, sans exception : chaque étape sert de fondation à la suivante.
 
 1. **Valider ce document** avec l'encadrant, en particulier le §8 (règles de prêt) et le §12 (données).
-2. ✅ **MCD formel et MLD** — fait dans `MCD.md` (14 entités, 19 associations, 16 tables).
+2. ✅ **MCD formel et MLD** — fait dans `MCD.md` (14 entités, 20 associations, 17 tables).
 3. ✅ **Script PostgreSQL** — fait dans `database/schema.sql` : tables, types, clés étrangères, contraintes du §12.5, index du §12.6, déclencheurs, vues et paramètres.
 4. **Construire le jeu de démonstration** : `500 notices, `200 adhérents, 2 ans d'historique de prêts. Sans lui, les statistiques resteront vides en soutenance.
 5. **Créer `.github/copilot-instructions.md`** (§20.1) avant de générer le moindre fichier de code.
@@ -1056,7 +1066,7 @@ route  →  controller  →   service   →  repository  →  PostgreSQL
 | Priorité | Contenu |
 | :--- | :--- |
 | **MUST (v1)** | `F-CAT-01→07,09` · `F-ADH-01→05,07,08` · `F-CIR-01→07` · `F-RES-01→04` · `F-NOT-01→04,06,07` · `F-ADM-01→04` · `F-LEC-01→07` · `F-STA-01→06` · `NF-SEC-01→08` · `NF-PERF-01→05` · `NF-DIS-01,03` · `NF-RGPD-01,02` · `NF-MNT-01,07` |
-| **SHOULD (v1 si possible)** | `F-CAT-08,10` · `F-ADH-06,09` · `F-CIR-08,09,11` · `F-RES-05` · `F-NOT-05,08` · `F-ADM-05,06,07` · `F-LEC-08` · `F-STA-07,08` · `F-INT-01→04` · `F-INN-01,03,05,08,10,11` |
+| **SHOULD (v1 si possible)** | `F-CAT-08,10` · `F-ADH-06,09` · `F-CIR-08,09,11` · `F-RES-05` · `F-NOT-05,08` · `F-ADM-05,06,07` · `F-LEC-08,09` · `F-STA-07,08` · `F-INT-01→04` · `F-INN-01,03,05,08,10,11` |
 | **COULD (v1.1)** | `F-CAT-11` · `F-ADH-10` · `F-RES-06` · `F-STA-09,10` · `F-INN-02,04,06,07,09,12` · Exports PDF |
 | **WON'T** | `F-CIR-10` (PEB) · paiement d'amendes · application mobile native · périodiques |
 

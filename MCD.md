@@ -59,9 +59,9 @@ Méthode Merise, trois niveaux :
 
 ![MCD Merise de la bibliothèque UCT](MCD_UCT_Merise.svg)
 
-[Image haute définition](MCD_UCT_Merise.png) · [Dossier de soutenance avec MCD et MLD](MCD_MLD_Soutenance_UCT_Complet.docx)
+[Image haute définition](MCD_UCT_Merise.png) · [Dossier de soutenance avec MCD et MLD](MCD_MLD_Biblioteque_Favoris.docx) · [Version PDF](MCD_MLD_Biblioteque_Favoris.pdf)
 
-Le **MCD** présente **14 entités et 19 associations**. Les identifiants propres à chaque entité sont soulignés. Les ovales indiquent les associations et chaque cardinalité se lit du côté de l’entité concernée. L’ordre de signature appartient à l’association **Signer**.
+Le **MCD** présente **14 entités et 20 associations**. Les identifiants propres à chaque entité sont soulignés. Les ovales indiquent les associations et chaque cardinalité se lit du côté de l’entité concernée. L’ordre de signature appartient à l’association **Signer**.
 
 ### Associations et cardinalités
 
@@ -69,6 +69,7 @@ Le **MCD** présente **14 entités et 19 associations**. Les identifiants propre
 |---|:---:|---|:---:|---|
 | Auteur | 0,N | Signer (ordre) | 0,N | Notice |
 | Genre | 0,N | Classer | 0,N | Notice |
+| Adhérent | 0,N | Aimer (date d’ajout, date de retrait) | 0,N | Notice |
 | Notice | 0,N | Décrire | 1,1 | Exemplaire |
 | Notice | 0,N | Concerner | 1,1 | Réservation |
 | Notice | 0,N | Proposer | 1,1 | Suggestion d’acquisition |
@@ -93,7 +94,7 @@ Une sanction manuelle peut exister sans prêt. Une sanction de retard exige le p
 
 ## 4. MLD et dictionnaire relationnel
 
-Les deux associations plusieurs-à-plusieurs deviennent `notice_auteur` et `notice_genre`. Les autres associations se traduisent par des clés étrangères. Le MLD comporte **16 tables**. Le numéro de carte et le code d’exemplaire identifient les objets au comptoir. Des identifiants techniques stables portent leurs relations en base.
+Les trois associations plusieurs-à-plusieurs deviennent `notice_auteur`, `notice_genre` et `favori`. Les autres associations se traduisent par des clés étrangères. Le MLD comporte **17 tables**. Le numéro de carte et le code d’exemplaire identifient les objets au comptoir. Des identifiants techniques stables portent leurs relations en base.
 
 Légende : **`PK`** clé primaire · **`FK`** clé étrangère · *(nul)* = autorisé vide.
 
@@ -125,6 +126,7 @@ Légende : **`PK`** clé primaire · **`FK`** clé étrangère · *(nul)* = auto
 | `date_validite` | date | > `date_inscription` | Droits d'emprunt |
 | `statut` | enum | `ACTIF` / `SUSPENDU` / `INACTIF` / `EXPIRE` | Affichage ; la vérité est dans `SANCTION` |
 | `utilisateur_id` | uuid | FK *(nul)*, unique | Compte de connexion |
+| `personnalisation_le` | timestamptz | nullable | Date du consentement aux suggestions du carnet (`NF-RGPD-04`) |
 
 > **Pas de colonne `quota`, pas de colonne `nb_emprunts`.** Le quota dépend du type et vit dans `parametre` ; le nombre d'emprunts se compte. Voir §8.
 
@@ -258,6 +260,23 @@ L’index unique partiel `(empreinte, type, jour_envoi)` applique `RM-19`. La fo
 
 ---
 
+### 4.14 `FAVORI` — les livres à retrouver plus tard
+
+**Aimer** associe un adhérent à une notice. Plusieurs lecteurs peuvent aimer le même titre et chaque lecteur peut en garder plusieurs. La clé primaire composée évite les doublons, même après deux clics. L’identifiant d’un exemplaire serait inadapté puisque toute copie du titre peut convenir.
+
+| Colonne | Type | Contrainte | Rôle |
+|---|---|---|---|
+| `adherent_id` | uuid | PK, FK obligatoire vers `adherent.id` | Propriétaire de la liste |
+| `notice_id` | uuid | PK, FK obligatoire vers `notice.id` | Livre choisi |
+| `ajoute_le` | timestamptz | obligatoire | Dernier ajout |
+| `retire_le` | timestamptz | nul ou postérieur ou égal à l’ajout | Vide si le cœur est actif |
+
+**Accès prévu dans le portail.** Le serveur vérifie le compte, son rôle et les paramètres de pagination. Il fixe `app.acteur_id` localement dans la transaction depuis la session authentifiée, avec un rôle SQL sans privilège de contournement des politiques de lignes. `fn_mon_dossier()` retrouve le dossier. Aucun identifiant d’adhérent ne vient du client.
+
+- `fn_definir_favori(notice, actif)` ajoute, retire ou réactive la même ligne. `fn_mes_favoris` liste les favoris actifs par date décroissante. Une notice archivée reste retirable.
+- `fn_personnaliser_carnet(accord)` enregistre ou retire l’accord. `fn_recommandations_lecteur` compare les auteurs et genres de chaque titre distinct aimé, emprunté ou réservé hors annulation. Elle exclut ces titres, les notices archivées et celles sans exemplaire. Le nombre de titres proches détermine le rang. À égalité viennent le cumul auteur et genre, la disponibilité, puis le titre et l’identifiant.
+- `fn_top_mensuel` compte les prêts par notice dans le mois civil demandé. Les résultats se calculent à la demande. `suggestion_acquisition` reste réservée aux propositions d’achat.
+
 ## 5. Intégrité des relations
 
 | Vérification | Garantie PostgreSQL |
@@ -302,9 +321,9 @@ L’index unique partiel `(empreinte, type, jour_envoi)` applique `RM-19`. La fo
 | Type fermé | `ENUM` nommé |
 | Calcul dérivé | Vue ou fonction, jamais une colonne |
 
-Les clés primaires sont généralement des UUID. Le calendrier utilise `jour`, les paramètres `cle`, le journal un numéro séquentiel et les deux tables d’association un couple d’identifiants.
+Les clés primaires sont généralement des UUID. Le calendrier utilise `jour`, les paramètres `cle`, le journal un numéro séquentiel et les trois tables d’association un couple d’identifiants.
 
-PostgreSQL utilise `NO ACTION` par défaut. Les deux tables d’association emploient `CASCADE`. Les protections des entités historiques interdisent leur suppression.
+PostgreSQL utilise `NO ACTION` par défaut. Seules `notice_auteur` et `notice_genre` emploient `CASCADE` pour ces liaisons. La suppression physique d’un favori est interdite. Les protections des entités historiques interdisent leur suppression.
 
 ---
 
